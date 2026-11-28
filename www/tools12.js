@@ -73,6 +73,7 @@ window.CLifeInit17 = function (CL) {
     if (hero) hero.classList.add('dh');
     put(hero);
     var bt = document.createElement('div'); bt.innerHTML = billsCard(); var bEl = bt.firstChild; bEl.onclick = function () { CL.go('bills'); }; put(bEl);
+    if (CL.secCard) { var st = document.createElement('div'); st.innerHTML = CL.secCard(); var sEl = st.firstChild; sEl.onclick = function () { CL.go('security'); }; put(sEl); }
     /* most used */
     var tp = topTools(7), used0 = tp.some(function (x) { return x.n > 0; });
     sec(used0 ? tt('آپ کے سب سے زیادہ استعمال', 'MOST USED BY YOU') : tt('تیز رسائی', 'QUICK ACCESS'));

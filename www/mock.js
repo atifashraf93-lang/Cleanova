@@ -131,3 +131,13 @@
 
   window.SafetyMock = { biometricInfo: function () { return Promise.resolve({ available: true, biometric: true }); }, biometricAuth: function () { return Promise.resolve({ ok: true }); }, secure: function () { return Promise.resolve(); }, voice: function () { return Promise.resolve({ results: [window.__voice || 'پانچ سو کھانا'] }); } };
 })();
+
+window.SecurityMock = {
+  audit: function () { return Promise.resolve({ lock: true, adb: true, dev: true, root: false, sdk: 33, release: '13', model: 'Demo Phone', patch: '2025-02-05', enc: true, vpn: false }); },
+  apps: function () { return Promise.resolve({ apps: [
+    { name: 'Free Photo Editor', pkg: 'com.free.photoedit', inst: '', perms: ['camera', 'mic', 'loc', 'bgloc', 'sms', 'contacts'], target: 28, upd: 0 },
+    { name: 'Torch Light Pro', pkg: 'com.fast.torch', inst: 'com.android.vending', perms: ['camera', 'overlay', 'files'], target: 33, upd: 0 },
+    { name: 'WhatsApp', pkg: 'com.whatsapp', inst: 'com.android.vending', perms: ['camera', 'mic', 'contacts', 'loc'], target: 34, upd: 0 },
+    { name: 'Calculator', pkg: 'com.calc.simple', inst: 'com.android.vending', perms: [], target: 34, upd: 0 } ] }); },
+  openSettings: function () { return Promise.resolve(); }, openApp: function () { return Promise.resolve(); }, uninstall: function () { return Promise.resolve(); }
+};

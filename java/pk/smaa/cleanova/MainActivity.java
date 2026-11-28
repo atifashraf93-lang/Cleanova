@@ -36,6 +36,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MonitorPlugin.class);
         registerPlugin(TravelPlugin.class);
         registerPlugin(SafetyPlugin.class);
+        registerPlugin(SecurityPlugin.class);
         registerPlugin(WebPlugin.class);
         registerPlugin(BackupPlugin.class);
         registerPlugin(FilesPlugin.class);

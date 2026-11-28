@@ -518,4 +518,5 @@ window.CLifeInit2 = function (CL) {
   if (window.CLifeInit15) window.CLifeInit15(CL);
   if (window.CLifeInit16) window.CLifeInit16(CL);
   if (window.CLifeInit17) window.CLifeInit17(CL);
+  if (window.CLifeInit18) window.CLifeInit18(CL);
 };
