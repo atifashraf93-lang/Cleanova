@@ -10,16 +10,21 @@ window.CLifeInit17 = function (CL) {
   /* ================= SMART HOME ================= */
   function slot() { var h = new Date().getHours(); return h >= 5 && h < 11 ? 'm' : h >= 11 && h < 17 ? 'd' : h >= 17 && h < 21 ? 'e' : 'n'; }
   var BN = { ke: ['K-Electric', '⚡'], ssgc: ['SSGC', '🔥'], kwsb: ['KWSB', '💧'] };
-  function dleft(due) { if (!due) return null; var t = new Date(due + 'T00:00:00'); return Math.round((t - new Date(new Date().toDateString())) / 86400000); }
+  function blabel(b) { return CL.billLabel ? CL.billLabel(b) : (BN[b.co] || [b.name || b.co || '', '🧾']); }
+  function dleft(due) {
+    if (CL.billDaysLeft) return CL.billDaysLeft(due);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(due || '')) return null; var t = new Date(due + 'T00:00:00'); return isNaN(t) ? null : Math.round((t - new Date(new Date().toDateString())) / 86400000);
+  }
+  function bills() { var d = CL.billsData ? CL.billsData() : lget('bills', null); return d && Array.isArray(d.items) ? d : null; }
   function needs() {
-    var d = lget('bills', null), best = null;
-    if (!d || !d.items) return null;
+    var d = bills(), best = null;
+    if (!d) return null;
     d.items.forEach(function (b) {
-      if (b.paid) return; var n = dleft(b.due); if (n === null || n > 3) return;
+      if (b.paid || b.est) return; var n = dleft(b.due); if (n === null || n > 3) return;
       if (!best || n < best.n) best = { b: b, n: n };
     });
     if (!best) return null;
-    var nm = (BN[best.b.co] || [best.b.co || '', '🧾']), amt = best.b.amt ? 'Rs. ' + Math.round(best.b.amt).toLocaleString('en') : '';
+    var nm = blabel(best.b), amt = best.b.amt ? 'Rs. ' + Math.round(best.b.amt).toLocaleString('en') : '';
     var late = best.n < 0, when = late ? tt('آخری تاریخ گزر گئی', 'Overdue') : best.n === 0 ? tt('آج آخری تاریخ ہے', 'Due today') : tt(best.n + ' دن باقی', best.n + ' days left');
     return '<button class="card" id="smnow" style="width:100%;text-align:start;margin:10px 0 4px;padding:16px;border:0;color:#fff;border-radius:24px;background:linear-gradient(135deg,' + (late ? '#7a3b12,#b8641c' : '#0f5e4d,#1f8f78') + ')">' +
       '<div style="font:600 11px system-ui;letter-spacing:.8px;opacity:.8">' + tt('آج آپ کی توجہ چاہیے', 'NEEDS YOU TODAY') + '</div>' +
@@ -30,7 +35,7 @@ window.CLifeInit17 = function (CL) {
 
   /* always-visible bills card (works with or without saved bills) */
   function billsCard() {
-    var d = CL.billsData ? CL.billsData() : lget('bills', null), items = d && d.items ? d.items : [], legacy = (d && d.legacy) || [], open = items.filter(function (b) { return !b.paid; });
+    var d = bills(), items = d ? d.items : [], legacy = (d && d.legacy) || [], open = items.filter(function (b) { return !b.paid; });
     var rows = open.map(function (b) { return { b: b, n: dleft(b.due) }; }).sort(function (x, y) { return (x.n === null ? 999 : x.n) - (y.n === null ? 999 : y.n); });
     var tot = open.reduce(function (a, b) { return a + (b.amt || 0); }, 0), first = rows[0], hot = first && first.n !== null && first.n <= 3;
     var bg = hot ? 'linear-gradient(135deg,#8a3d10,#d1731f)' : 'linear-gradient(135deg,#0f5e4d,#1f8f78 60%,#2aa6a0)';
@@ -40,7 +45,7 @@ window.CLifeInit17 = function (CL) {
     } else {
       h += '<div class="smbt" style="direction:ltr;text-align:start">' + (tot ? 'Rs. ' + Math.round(tot).toLocaleString('en') : '–') + '<small> ' + tt('باقی', 'unpaid') + '</small></div><div class="smrows">' +
         (rows.slice(0, 3).map(function (r) {
-          var nm = BN[r.b.co] || [r.b.co || '', '🧾'], w = r.n === null ? '' : r.n < 0 ? tt('گزر گئی', 'overdue') : r.n === 0 ? tt('آج', 'today') : tt(r.n + ' دن', r.n + ' d');
+          var nm = blabel(r.b), w = r.n === null ? '' : r.b.est ? tt('نیا بل', 'new bill') : r.n < 0 ? tt('گزر گئی', 'overdue') : r.n === 0 ? tt('آج', 'today') : tt(r.n + ' دن', r.n + ' d');
           return '<span class="smbr">' + nm[1] + ' ' + esc(nm[0]) + (w ? ' · ' + w : '') + '</span>';
         }).join('') + legacy.slice(0, 2).map(function (b) { return '<span class="smbr">🧾 ' + esc(b.title || '') + '</span>'; }).join('') || '<span class="smbr">✅ ' + tt('سب ادا ہو گئے', 'All paid') + '</span>') + '</div>';
     }

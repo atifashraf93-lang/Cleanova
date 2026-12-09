@@ -35,6 +35,31 @@ public class WebPlugin extends Plugin {
     private WebChromeClient.CustomViewCallback customCb;
     private String curUrl = "";
     private String fillVal = "";
+    private String fillHost = "";
+
+    /** "viewbill.ssgc.com.pk" -> "ssgc.com.pk": the number is only typed into pages of the site it was opened for. */
+    private static String hostOf(String u) {
+        try {
+            String h = Uri.parse(u).getHost();
+            if (h == null) return "";
+            h = h.toLowerCase();
+            String[] p = h.split("\\.");
+            int keep = (p.length >= 3 && p[p.length - 1].length() == 2 && p[p.length - 2].matches("com|gov|gos|org|net|edu")) ? 3 : 2;
+            if (p.length <= keep) return h;
+            StringBuilder b = new StringBuilder();
+            for (int i = p.length - keep; i < p.length; i++) { if (b.length() > 0) b.append('.'); b.append(p[i]); }
+            return b.toString();
+        } catch (Throwable t) { return ""; }
+    }
+
+    /* Fills the consumer-number box: prefers boxes named/labelled for a reference, account or consumer number, skips search,
+       captcha, OTP, password, phone, CNIC and email boxes, and boxes too short for the number (maxlength). */
+    private static final String FILL_JS = "(function(v){var n=0;function lab(e){var s=(e.name||'')+' '+(e.id||'')+' '+(e.placeholder||'')+' '+(e.getAttribute('aria-label')||'')+' '+(e.className||'');try{if(e.labels)for(var i=0;i<e.labels.length;i++)s+=' '+e.labels[i].textContent;}catch(x){}return s.toLowerCase();}"
+        + "function go(){var l=document.querySelectorAll('input'),best=null,bs=-1;for(var i=0;i<l.length;i++){var e=l[i],t=(e.type||'text').toLowerCase();if(['text','tel','number',''].indexOf(t)<0||e.disabled||e.readOnly||!e.offsetParent)continue;"
+        + "if(e.value===v)return;var d=lab(e),ok=/ref|consum|account|acct|cust|bill|meter/.test(d);if(/captcha|otp|pass|email|mobile|phone|cnic|login|user/.test(d))continue;"
+        + "if(!ok&&(/search|query|keyword/.test(d)||/^(s|q)$/.test(e.name||'')||/search/i.test(e.value||'')||(e.form&&/[?&]s=|search/i.test(e.form.getAttribute('action')||''))||(e.closest&&e.closest('header,nav,[role=search]'))))continue;"
+        + "if(e.maxLength>0&&e.maxLength<v.length)continue;var sc=(ok?10:1)+(e.maxLength>=v.length&&e.maxLength<=v.length+2?3:0);if(sc>bs){bs=sc;best=e;}}"
+        + "if(best){if(best.value)return;var s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(best,v);best.dispatchEvent(new Event('input',{bubbles:true}));best.dispatchEvent(new Event('change',{bubbles:true}));return;}if(++n<8)setTimeout(go,700);}go();})('";
 
     private int dp(int v) { return (int) (v * getActivity().getResources().getDisplayMetrics().density + 0.5f); }
 
@@ -54,6 +79,7 @@ public class WebPlugin extends Plugin {
         final boolean ur = call.getBoolean("rtl", false);
         if (!url.startsWith("http")) { call.reject("bad url"); return; }
         fillVal = call.getString("fill", "").replaceAll("[^A-Za-z0-9\\-]", "");
+        fillHost = hostOf(url);
         getActivity().runOnUiThread(new Runnable() { public void run() {
             try {
                 if (root != null) { curUrl = url; wv.loadUrl(url); if (titleV != null) titleV.setText(title); call.resolve(); return; }
@@ -106,10 +132,8 @@ public class WebPlugin extends Plugin {
                     @Override public void onPageStarted(WebView v, String u, Bitmap b) { curUrl = u; bar.setVisibility(View.VISIBLE); }
                     @Override public void onPageFinished(WebView v, String u) {
                         bar.setVisibility(View.GONE);
-                        if (fillVal.length() > 0) {
-                            /* fills the first visible text/number box with the saved consumer number (never password boxes) */
-                            String js = "(function(v){var n=0;function go(){var l=document.querySelectorAll('input');for(var i=0;i<l.length;i++){var e=l[i],t=(e.type||'text').toLowerCase();if(['text','tel','number','search',''].indexOf(t)<0||e.disabled||e.readOnly||!e.offsetParent)continue;var d=((e.name||'')+(e.id||'')+(e.placeholder||'')).toLowerCase();if(/captcha|otp|pass|search|email|mobile|phone|cnic/.test(d))continue;if(e.value===v)return;var s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return;}if(++n<8)setTimeout(go,700);}go();})('" + fillVal + "');";
-                            v.evaluateJavascript(js, null);
+                        if (fillVal.length() > 0 && fillHost.length() > 0 && fillHost.equals(hostOf(u))) {
+                            v.evaluateJavascript(FILL_JS + fillVal + "');", null);
                         }
                     }
                 });

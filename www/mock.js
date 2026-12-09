@@ -141,3 +141,29 @@ window.SecurityMock = {
     { name: 'Calculator', pkg: 'com.calc.simple', inst: 'com.android.vending', perms: [], target: 34, upd: 0 } ] }); },
   openSettings: function () { return Promise.resolve(); }, openApp: function () { return Promise.resolve(); }, uninstall: function () { return Promise.resolve(); }
 };
+
+/* Text to voice stand-in for the browser: a short tone instead of a voice, so the screen and the MP3/WAV path can be tested */
+window.SpeechMock = (function () {
+  var L = {};
+  function emit(n, d) { (L[n] || []).forEach(function (f) { try { f(d); } catch (e) { /* ignore */ } }); }
+  function tone(sec, rate) {
+    var n = Math.round(sec * rate), b = new ArrayBuffer(44 + n * 2), v = new DataView(b), s = function (o, t) { for (var i = 0; i < 4; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    s(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(i / rate * 2 * Math.PI * 440) * 8000), true);
+    var u = new Uint8Array(b), str = ''; for (var k = 0; k < u.length; k += 8192) str += String.fromCharCode.apply(null, u.subarray(k, k + 8192)); return btoa(str);
+  }
+  return {
+    addListener: function (n, f) { (L[n] = L[n] || []).push(f); return { remove: function () {} }; },
+    status: function () { return Promise.resolve({ urdu: location.search.indexOf('nourdu') >= 0 ? 'missing-data' : 'yes', engine: 'com.google.android.tts', engines: [{ name: 'com.google.android.tts', label: 'Speech Services by Google' }, { name: 'com.samsung.SMT', label: 'Samsung TTS' }], voices: [{ name: 'ur-pk-x-urm-local', lang: 'ur-PK', net: false, q: 400 }, { name: 'ur-pk-x-urm-network', lang: 'ur-PK', net: true, q: 400 }, { name: 'en-us-x-sfg-local', lang: 'en-US', net: false, q: 400 }], max: 2000 }); },
+    speak: function () { setTimeout(function () { emit('ttsDone', { ok: true }); }, 1200); return Promise.resolve(); },
+    stop: function () { return Promise.resolve(); },
+    synth: function (o) {
+      var sec = Math.max(1, Math.min(6, (o.text || '').length / 13 / (o.rate || 1)));
+      return new Promise(function (res) {
+        var parts = 3, i = 0; (function step() { i++; emit('ttsProgress', { done: i, total: parts }); if (i < parts) setTimeout(step, 150); else res({ b64: tone(sec, 24000), path: '/mock/out.wav', mime: o.format === 'm4a' ? 'audio/mp4' : 'audio/wav', bytes: Math.round(sec * 48000), ms: Math.round(sec * 1000), rate: 24000, ch: 1, uri: o.save ? 'content://mock/' + o.name : undefined, saved: o.save ? 'Music/Cleanova/' + o.name + '.' + o.format : undefined }); })();
+      });
+    },
+    saveB64: function (o) { return Promise.resolve({ uri: 'content://mock/' + o.name, path: 'Music/Cleanova/' + o.name, bytes: Math.round(o.data.length * 0.75) }); },
+    installVoice: function () { return Promise.resolve(); }, settings: function () { return Promise.resolve(); }
+  };
+})();

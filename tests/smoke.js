@@ -19,10 +19,26 @@ srv.listen(8199, async () => {
     await p.evaluate(i => { CL.S.granted = true; CL.S.back = []; CL.S.view = i; CL.render(); }, id); await p.waitForTimeout(300);
     ok.push(id + ':' + (await p.evaluate(() => document.getElementById('body').innerText.length > 20)));
   }
-  for (const id of ['settings', 'diag', 'family', 'studio', 'tbook', 'kids', 'sensors', 'noise', 'speed', 'level', 'light', 'vib', 'wifi', 'bills', 'fuel', 'coords']) {
+  for (const id of ['settings', 'diag', 'family', 'studio', 'tbook', 'kids', 'sensors', 'noise', 'speed', 'level', 'light', 'vib', 'wifi', 'bills', 'fuel', 'coords', 'tts']) {
     await p.evaluate(i => { CL.S.back = []; CL.S.view = i; CL.render(); }, id); await p.waitForTimeout(300);
     ok.push(id + ':' + (await p.evaluate(() => document.getElementById('body').innerText.length > 5)));
   }
+  /* bills: data from the first bills tool (a plain list) must survive the upgrade, nothing hidden, numbers cleaned */
+  const bills = await p.evaluate(() => {
+    CL.store('life.bills', [{ id: 'a1', type: 'elec', title: 'Home', comp: 'LESCO', ref: '04-1112-3456789-0', day: 12, amt: '3200', paid: {} }, { id: 'a2', type: 'rent', title: 'Rent', day: 5, amt: '45000', paid: {} }]);
+    const d = CL.billsData(); CL.S.back = []; CL.S.view = 'bills'; CL.render();
+    return d.items.map(b => b.co + ':' + b.num).join(',') + '|' + document.getElementById('body').innerText.includes('Rent');
+  });
+  ok.push('billsMigrate:' + (bills === 'lesco:04111234567890,other:|true'));
+  /* text to voice: a WAV from the (mock) engine must become a real MP3 with lamejs */
+  const mp3 = await p.evaluate(async () => {
+    const r = await window.SpeechMock.synth({ text: 'آزمائش کے لیے ایک جملہ', format: 'raw', save: false, rate: 1 });
+    const s = atob(r.b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    const blob = await CL.ttsTest.toMp3(CL.ttsTest.parseWav(a.buffer));
+    const h = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+    return blob.size > 1000 && h[0] === 0xFF && (h[1] & 0xE0) === 0xE0;
+  });
+  ok.push('ttsMp3:' + mp3);
   console.log(ok.join(' '));
   await b.close(); srv.close();
   const bad = errs.filter(e => !/plugin|Capacitor/i.test(e));

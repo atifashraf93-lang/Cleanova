@@ -88,7 +88,7 @@ window.CLifeInit14 = function (CL) {
     function viaFile() {
       return fetch('https://raw.githubusercontent.com/' + RP + '/ota/latest.json?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
         if (!j || !j.n) return last && last.n ? last : null;
-        var best = { n: +j.n, url: 'https://github.com/' + RP + '/releases/download/apk-' + j.n + '/Cleanova.apk', zip: 'https://github.com/' + RP + '/releases/download/apk-' + j.n + '/www.zip', need: +j.need || 1, sha: '', t: Date.now() };
+        var best = { n: +j.n, url: 'https://github.com/' + RP + '/releases/download/apk-' + j.n + '/Cleanova.apk', zip: 'https://github.com/' + RP + '/releases/download/apk-' + j.n + '/www.zip', need: +j.need || 1, sha: '', sum: /^[0-9a-f]{64}$/.test(j.sum || '') ? j.sum : '', t: Date.now() };
         lset('upd', best); return best;
       }).catch(function () { return last && last.n ? last : null; });
     }
@@ -98,8 +98,8 @@ window.CLifeInit14 = function (CL) {
       (rs || []).forEach(function (x) {
         var m = /^apk-(\d+)$/.exec(x.tag_name || ''); if (!m || !x.assets || (best && +m[1] <= best.n)) return;
         var apk = null, zip = null; x.assets.forEach(function (a) { if (/\.apk$/i.test(a.name)) apk = a.browser_download_url; else if (a.name === 'www.zip') zip = a.browser_download_url; });
-        var nd = /need=(\d+)/.exec(x.body || ''), sh = /sha=([0-9a-f]{7,40})/.exec(x.body || '');
-        if (apk) best = { n: +m[1], url: apk, zip: zip, need: nd ? +nd[1] : 1, sha: sh ? sh[1] : '', t: Date.now() };
+        var nd = /need=(\d+)/.exec(x.body || ''), sh = /sha=([0-9a-f]{7,40})/.exec(x.body || ''), sm = /sum=([0-9a-f]{64})/.exec(x.body || '');
+        if (apk) best = { n: +m[1], url: apk, zip: zip, need: nd ? +nd[1] : 1, sha: sh ? sh[1] : '', sum: sm ? sm[1] : '', t: Date.now() };
       });
       if (best) lset('upd', best);
       return best;

@@ -15,79 +15,13 @@ window.CLifeInit8 = function (CL) {
   function validUrl(u) { u = String(u || '').trim(); if (!/^https?:\/\//i.test(u)) u = 'https://' + u; try { var x = new URL(u); return x.hostname.indexOf('.') > 0 ? x.href : ''; } catch (e) { return ''; } }
   function nidr() { return 100000 + Math.floor(Math.random() * 800000); }
   var reg = CL.regTool;
-  reg('bills', '🧾', 4, ['میرے بل', 'My bills'], 'money', ['بجلی، گیس، انٹرنیٹ، کرایہ، قسط کی تاریخیں اور یاددہانی', 'Due dates and reminders for bills'], 'بل بجلی گیس پانی انٹرنیٹ کرایہ قسط فیس bill bijli electricity gas rent instalment due kist yaad', true);
   reg('parcel', '📦', 5, ['پارسل ٹریکنگ', 'Parcel tracking'], 'daily', ['TCS، Leopards، M&P، Trax وغیرہ کے پارسل ایک فہرست میں', 'Track parcels from all couriers'], 'پارسل ٹریکنگ کوریئر tcs leopards trax postex blueex mnp daraz parcel courier tracking dak', true);
   reg('bond', '🎟', 6, ['پرائز بانڈ', 'Prize bonds'], 'money', ['اپنے بانڈ نمبر محفوظ کریں اور ڈرا کی فہرست سے ملائیں', 'Save bond numbers and match draw results'], 'پرائز بانڈ انعامی bond prize draw result نتیجہ 750 1500 7500 15000 40000 100 200 25000', true);
   reg('mynums', '🔢', 1, ['میرے نمبرز', 'My numbers'], 'safe', ['کنزیومر، رول، ٹریکنگ، رجسٹریشن نمبر محفوظ اور کاپی', 'Save reference, roll and tracking numbers'], 'نمبر ریفرنس رول نمبر کنزیومر رجسٹریشن گاڑی reference roll number consumer registration vehicle saved vault', true);
   reg('sites', '🌍', 3, ['مفید ویب سائٹس', 'Useful websites'], 'web', ['PDF، تصویر، AI، فائل شیئرنگ، میٹنگ، فری لانس سائٹس', 'PDF, image, AI, file sharing, meetings, freelance'], 'ویب سائٹ canva photopea removebg ilovepdf smallpdf tinywow drive dropbox wetransfer zoom meet telegram notion trello fiverr upwork daraz website site link', true);
   reg('scam', '🛡', 2, ['فراڈ سیفٹی', 'Scam safety'], 'safe', ['اسپیم نمبر، فراڈ کی پہچان، لٹ جائیں تو کیا کریں', 'Spam numbers, scam signs, what to do if scammed'], 'فراڈ اسپیم scam fraud spam نمبر جعلی پیغام لنک link otp انعام bisp easypaisa jazzcash بلاک block سیفٹی safety', true);
 
-  /* ================= BILLS ================= */
-  var BT = [['elec', '⚡', ['بجلی', 'Electricity']], ['gas', '🔥', ['گیس', 'Gas']], ['water', '💧', ['پانی', 'Water']], ['net', '🌐', ['انٹرنیٹ/فون', 'Internet/Phone']], ['rent', '🏠', ['کرایہ', 'Rent']], ['inst', '💳', ['قسط', 'Instalment']], ['fee', '🎓', ['فیس', 'Fee']], ['other', '🧾', ['دیگر', 'Other']]];
-  var COMP = { elec: [['PITC (تمام)', 'https://bill.pitc.com.pk'], ['LESCO', 'https://www.lesco.gov.pk'], ['IESCO', 'https://www.iesco.com.pk'], ['FESCO', 'https://www.fesco.com.pk'], ['MEPCO', 'https://www.mepco.com.pk'], ['GEPCO', 'https://www.gepco.com.pk'], ['PESCO', 'https://www.pesco.gov.pk'], ['HESCO', 'http://www.hesco.gov.pk'], ['QESCO', 'http://www.qesco.com.pk'], ['K-Electric', 'https://www.ke.com.pk']], gas: [['SNGPL', 'https://www.sngpl.com.pk'], ['SSGC', 'https://www.ssgc.com.pk']], net: [['PTCL', 'https://www.ptcl.com.pk']] };
-  var BF = { type: 'elec' };
-  function dueDate(b, from) {
-    var now = from || new Date(), d = new Date(now.getFullYear(), now.getMonth(), Math.min(+b.day, 28), 23, 59);
-    if (d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) d = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(+b.day, 28), 23, 59);
-    return d;
-  }
-  function billState(b) {
-    var paid = b.paid && b.paid[ymk()], now = new Date(), thisDue = new Date(now.getFullYear(), now.getMonth(), Math.min(+b.day, 28), 23, 59), days = Math.ceil((thisDue - now) / 86400000);
-    if (paid) return { k: 'ok', t: tt('✓ ادا ہو گیا', '✓ Paid'), days: days };
-    if (days < 0) return { k: 'late', t: tt('گزر گئی: ' + (-days) + ' دن', 'Overdue: ' + (-days) + ' d'), days: days };
-    return { k: days <= 3 ? 'soon' : 'wait', t: days === 0 ? tt('آج آخری تاریخ', 'Due today') : tt(days + ' دن باقی', days + ' days left'), days: days };
-  }
-  function schedBill(b) {
-    if (b.nid) U.cancelLN([b.nid]);
-    var rd = Math.max(1, Math.min(+b.day, 28) - (+b.rem || 2)); b.nid = nidr();
-    return U.scheduleLN([{ id: b.nid, title: 'Cleanova Life', body: tt('بل کی تاریخ قریب ہے: ', 'Bill due soon: ') + b.title, schedule: { on: { day: rd, hour: 9, minute: 0 }, allowWhileIdle: true } }]);
-  }
-  function billSheet(id) {
-    var l = lget('bills', []), b = id ? l.filter(function (x) { return x.id === id; })[0] : null; b = b || { type: BF.type, title: '', ref: '', day: 10, rem: 2, comp: '', amt: '' };
-    var m = sheet('<b style="font-size:17px">' + (id ? tt('بل ایڈٹ', 'Edit bill') : tt('نیا بل', 'New bill')) + '</b>' + chips(BT.map(function (t) { return [t[0], [t[1] + ' ' + t[2][0], t[1] + ' ' + t[2][1]]]; }), b.type, 'bt').replace('class="chips"', 'class="chips" style="flex-wrap:wrap;margin-top:8px"') +
-      '<input class="inp" id="bn" placeholder="' + tt('نام (مثلاً گھر کا بجلی بل)', 'Name') + '" value="' + esc(b.title) + '" style="margin-top:8px"><div id="bcw"></div>' +
-      '<input class="inp" id="br" placeholder="' + tt('کنزیومر/ریفرنس نمبر (اختیاری)', 'Consumer / reference no. (optional)') + '" value="' + esc(b.ref) + '" style="margin-top:8px;direction:ltr">' +
-      '<div class="two" style="margin-top:8px"><div><span class="fl" style="margin-top:0">' + tt('ہر ماہ آخری تاریخ', 'Due day of month') + '</span><input class="inp" id="bd" type="number" min="1" max="28" value="' + b.day + '" style="direction:ltr"></div><div><span class="fl" style="margin-top:0">' + tt('کتنے دن پہلے یاد دلائیں', 'Remind days before') + '</span><input class="inp" id="bm" type="number" min="0" max="10" value="' + b.rem + '" style="direction:ltr"></div></div>' +
-      '<input class="inp" id="ba" type="number" placeholder="' + tt('عام رقم (اختیاری)', 'Usual amount (optional)') + '" value="' + esc(b.amt) + '" style="margin-top:8px;direction:ltr"><p class="note">' + tt('تاریخ 28 تک رکھیں تاکہ ہر مہینے میں کام کرے۔', 'Keep the day at 28 or below so it works every month.') + '</p>' +
-      '<div class="two" style="margin-top:10px"><button class="sbtn" id="bx">' + tt('منسوخ', 'Cancel') + '</button><button class="sbtn p" id="bo">' + tt('محفوظ', 'Save') + '</button></div>');
-    var paintC = function () { var cs = COMP[b.type]; $('#bcw').innerHTML = cs ? '<span class="fl">' + tt('کمپنی', 'Company') + '</span>' + chips(cs.map(function (c) { return [c[0], [c[0], c[0]]]; }), b.comp, 'bc').replace('class="chips"', 'class="chips" style="flex-wrap:wrap"') : ''; bind('bc', function (c) { b.comp = c; paintC(); }); };
-    paintC();
-    bind('bt', function (t) { b.type = t; BF.type = t; b.comp = ''; [].forEach.call(document.querySelectorAll('[data-bt]'), function (x) { x.classList.toggle('on', x.dataset.bt === t); }); paintC(); });
-    $('#bx').onclick = function () { m.hidden = true; };
-    $('#bo').onclick = function () {
-      b.title = $('#bn').value.trim() || L(BT.filter(function (x) { return x[0] === b.type; })[0][2]); b.ref = $('#br').value.trim(); b.day = Math.max(1, Math.min(28, +$('#bd').value || 10)); b.rem = Math.max(0, Math.min(10, +$('#bm').value || 0)); b.amt = $('#ba').value;
-      if (!b.id) { b.id = U.uid(); b.paid = {}; l.push(b); } m.hidden = true; lset('bills', l);
-      schedBill(b).then(function () { lset('bills', l); CL.toast('بل محفوظ', 'Bill saved'); vBills(); });
-    };
-  }
-  function vBills() {
-    CL.setTop(T('میرے بل', 'My bills'));
-    var l = lget('bills', []), now = new Date(), unpaid = 0, tot = 0;
-    var rows = l.map(function (b) { return { b: b, s: billState(b) }; }).sort(function (a, c) { return (a.s.k === 'ok') - (c.s.k === 'ok') || a.s.days - c.s.days; });
-    rows.forEach(function (r) { if (r.s.k !== 'ok') { unpaid++; tot += +r.b.amt || 0; } });
-    var h = l.length ? '<div class="card" style="margin-top:8px"><div class="two"><div class="center"><b style="font-size:26px">' + unpaid + '</b><small class="e" style="display:block">' + tt('اس ماہ باقی', 'Unpaid this month') + '</small></div><div class="center"><b style="font-size:20px;direction:ltr;display:block">Rs ' + Math.round(tot).toLocaleString('en') + '</b><small class="e" style="display:block">' + tt('اندازاً رقم', 'Estimated total') + '</small></div></div></div>' : '<div class="card center" style="margin-top:8px"><p class="mut">' + tt('ابھی کوئی بل نہیں۔ بجلی، گیس، انٹرنیٹ، کرایہ یا قسط شامل کریں، ہر ماہ یاددہانی آئے گی۔', 'No bills yet. Add one to get monthly reminders.') + '</p></div>';
-    h += rows.map(function (r) {
-      var b = r.b, t = BT.filter(function (x) { return x[0] === b.type; })[0] || BT[7], col = { ok: 'var(--acc)', late: '#f43f5e', soon: '#f59e0b', wait: 'var(--mut)' }[r.s.k], site = COMP[b.type] && (COMP[b.type].filter(function (c) { return c[0] === b.comp; })[0] || COMP[b.type][0]);
-      return '<div class="card"><div class="row" style="padding:0;align-items:flex-start"><span class="dd" style="background:rgba(var(--c4),.18);font-size:20px">' + t[1] + '</span><div class="t" style="flex:1"><b dir="auto">' + esc(b.title) + '</b><small class="e" style="display:block;color:' + col + ';font-weight:700">' + r.s.t + ' · ' + tt('ہر ماہ ' + b.day + ' تاریخ', 'day ' + b.day + ' monthly') + '</small>' + (b.ref ? '<small class="e" style="display:block;direction:ltr;text-align:start">Ref ' + esc(b.ref) + '</small>' : '') + '</div><button class="sbtn" data-be="' + b.id + '" style="min-height:36px;padding:0 10px">✎</button></div>' +
-        '<div class="two" style="margin-top:8px;grid-template-columns:' + (site ? '1fr 1fr' : '1fr') + '">' + (site ? '<button class="sbtn" data-bk="' + b.id + '">🔎 ' + tt('بل دیکھیں', 'View bill') + '</button>' : '') + '<button class="sbtn p" data-bp="' + b.id + '">' + (r.s.k === 'ok' ? tt('دوبارہ لکھیں', 'Edit paid') : '✓ ' + tt('ادا ہو گیا', 'Mark paid')) + '</button></div></div>';
-    }).join('');
-    h += '<button class="sbtn p" id="badd" style="width:100%;margin-top:10px">＋ ' + tt('نیا بل', 'Add bill') + '</button>';
-    var hist = []; l.forEach(function (b) { Object.keys(b.paid || {}).forEach(function (k) { hist.push({ k: k, t: b.title, a: +(b.paid[k].amt) || 0 }); }); });
-    if (hist.length) { var by = {}; hist.forEach(function (x) { by[x.k] = (by[x.k] || 0) + x.a; }); var ks = Object.keys(by).sort().slice(-6), mx = Math.max.apply(null, ks.map(function (k) { return by[k]; })) || 1; h += '<div class="sec">' + tt('پچھلے مہینوں کا خرچ', 'PAST MONTHS') + '</div><div class="card">' + ks.map(function (k) { return '<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span style="width:62px;direction:ltr;font-size:12px">' + k + '</span><span style="flex:1;height:14px;border-radius:7px;background:var(--bg);overflow:hidden"><i style="display:block;height:100%;width:' + Math.round(by[k] / mx * 100) + '%;background:linear-gradient(90deg,var(--acc),var(--acc2))"></i></span><b style="font-size:12px;direction:ltr">' + Math.round(by[k]).toLocaleString('en') + '</b></div>'; }).join('') + '</div>'; }
-    var ec = lget('bills.est', { rate: '', fixed: '', tax: '' });
-    h += '<div class="sec">' + tt('بجلی بل کا اندازہ', 'ELECTRICITY ESTIMATE') + '</div><div class="card"><div class="two"><div><span class="fl" style="margin-top:0">' + tt('یونٹ', 'Units') + '</span><input class="inp" id="eu" type="number" inputmode="decimal" style="direction:ltr"></div><div><span class="fl" style="margin-top:0">' + tt('فی یونٹ ریٹ (Rs)', 'Rate / unit (Rs)') + '</span><input class="inp" id="er" type="number" inputmode="decimal" value="' + esc(ec.rate) + '" style="direction:ltr"></div></div><div class="two"><div><span class="fl">' + tt('فکسڈ چارجز', 'Fixed charges') + '</span><input class="inp" id="ef" type="number" value="' + esc(ec.fixed) + '" style="direction:ltr"></div><div><span class="fl">' + tt('ٹیکس %', 'Tax %') + '</span><input class="inp" id="et" type="number" value="' + esc(ec.tax) + '" style="direction:ltr"></div></div><div class="center" style="margin-top:10px"><b id="eo" style="font-size:22px;direction:ltr;display:block">—</b></div><p class="note">' + tt('ریٹ اپنے پچھلے بل سے دیکھ کر لکھیں؛ سلیب اور ٹیرف بدلتے رہتے ہیں اس لیے یہ صرف موٹا اندازہ ہے۔', 'Take the rate from your last bill. Tariffs change, so this is only a rough estimate.') + '</p></div>' + CL.footer();
-    $('#body').innerHTML = h;
-    var est = function () { var u = parseFloat($('#eu').value), r = parseFloat($('#er').value), f = parseFloat($('#ef').value) || 0, tx = parseFloat($('#et').value) || 0; lset('bills.est', { rate: $('#er').value, fixed: $('#ef').value, tax: $('#et').value }); if (isNaN(u) || isNaN(r)) { $('#eo').textContent = '—'; return; } var sub = u * r + f; $('#eo').textContent = 'Rs ' + Math.round(sub * (1 + tx / 100)).toLocaleString('en'); };
-    ['eu', 'er', 'ef', 'et'].forEach(function (i) { $('#' + i).oninput = est; });
-    $('#badd').onclick = function () { billSheet(null); };
-    bind('be', function (id) { billSheet(id); });
-    bind('bk', function (id) { var b = l.filter(function (x) { return x.id === id; })[0], c = COMP[b.type] && (COMP[b.type].filter(function (x) { return x[0] === b.comp; })[0] || COMP[b.type][0]); if (b.ref) cp(b.ref, ['ریفرنس نمبر کاپی ہو گیا', 'Reference copied']); setTimeout(function () { web(c[1], c[0]); }, 300); });
-    bind('bp', function (id) {
-      var b = l.filter(function (x) { return x.id === id; })[0];
-      CL.ask(tt('ادا کی گئی رقم (خالی چھوڑ سکتے ہیں)', 'Amount paid (optional)'), b.amt || '', function (v) { b.paid = b.paid || {}; b.paid[ymk()] = { amt: parseFloat(v) || 0, at: Date.now() }; if (parseFloat(v)) b.amt = String(parseFloat(v)); lset('bills', l); CL.toast('ادا ہو گیا ✓', 'Marked paid'); vBills(); });
-    });
-  }
-  V.bills = vBills;
+  /* bills live in tools10.js (CL.billsData); the old list-based tool here was removed so only one writes life.bills */
 
   /* ================= PARCEL ================= */
   var COUR = [['TCS', 'https://www.tcsexpress.com'], ['Leopards', 'https://www.leopardscourier.com'], ['M&P', 'https://www.mulphilog.com'], ['Trax', 'https://trax.pk'], ['PostEx', 'https://postex.pk'], ['BlueEx', 'https://www.blue-ex.com'], ['Call Courier', 'https://callcourier.com.pk'], ['Pakistan Post', 'https://ep.gov.pk'], ['Daraz', 'https://www.daraz.pk'], ['DHL', 'https://www.dhl.com/pk-en/home/tracking.html'], ['FedEx', 'https://www.fedex.com/en-pk/tracking.html']];

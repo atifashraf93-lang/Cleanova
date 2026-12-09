@@ -11,6 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # The release key lives only in repository secrets (see SECURITY-NOTES.md); it is never committed.
+      KS_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+      KS_PASS: ${{ secrets.SIGNING_STORE_PASSWORD }}
+      KS_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+      KS_KEY_PASS: ${{ secrets.SIGNING_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +48,8 @@ jobs:
       - name: Fixed signing key and version number
         run: |
           mkdir -p ~/.android
+          if [ -z "$KS_B64" ]; then echo '::error::Add the SIGNING_KEYSTORE_B64, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS and SIGNING_KEY_PASSWORD repository secrets (see SECURITY-NOTES.md)'; exit 1; fi
+          echo "$KS_B64" | base64 -d > smaa.keystore
           cp smaa.keystore ~/.android/debug.keystore
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"2.${{ github.run_number }}\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
@@ -50,9 +58,9 @@ jobs:
               signingConfigs {
                   debug {
                       storeFile file(System.getenv('GITHUB_WORKSPACE') + '/smaa.keystore')
-                      storePassword 'android'
-                      keyAlias 'androiddebugkey'
-                      keyPassword 'android'
+                      storePassword System.getenv('KS_PASS')
+                      keyAlias System.getenv('KS_ALIAS')
+                      keyPassword System.getenv('KS_KEY_PASS')
                   }
               }
           }
@@ -97,6 +105,9 @@ jobs:
             done
           done
 
+      - name: MP3 encoder for Text to voice (lamejs, from npm)
+        run: mkdir -p www/lib && cp node_modules/lamejs/lame.min.js www/lib/lame.min.js && ls -l www/lib/lame.min.js
+
       - name: Stamp build number
         run: echo "window.CL_BUILD = ${{ github.run_number }};" > www/build.js
 
@@ -115,16 +126,18 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Rename APK and pack the web files (self-update bundle)
+        id: pack
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk Cleanova.apk
           cd android/app/src/main/assets/public && zip -qr "$GITHUB_WORKSPACE/www.zip" . && cd "$GITHUB_WORKSPACE" && ls -l www.zip
+          echo "sum=$(sha256sum www.zip | cut -d' ' -f1)" >> $GITHUB_OUTPUT
 
       - name: Second download address for the web bundle (ota branch)
         id: ota
         continue-on-error: true
         run: |
           mkdir -p /tmp/ota && cp www.zip /tmp/ota/ && cd /tmp/ota
-          echo '{"n":${{ github.run_number }},"need":4}' > /tmp/ota/latest.json
+          echo '{"n":${{ github.run_number }},"need":4,"sum":"${{ steps.pack.outputs.sum }}"}' > /tmp/ota/latest.json
           git init -q && git checkout -q -b ota
           git config user.name "Cleanova CI" && git config user.email "ci@users.noreply.github.com"
           git add www.zip latest.json && git commit -q -m "web bundle ${{ github.run_number }}"
@@ -137,7 +150,7 @@ jobs:
         with:
           tag_name: apk-${{ github.run_number }}
           name: Cleanova APK ${{ github.run_number }}
-          body: "need=4 sha=${{ steps.ota.outputs.sha }}"
+          body: "need=4 sha=${{ steps.ota.outputs.sha }} sum=${{ steps.pack.outputs.sum }}"
           files: |
             Cleanova.apk
             www.zip

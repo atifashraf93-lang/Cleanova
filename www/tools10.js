@@ -303,7 +303,7 @@ window.CLifeInit15 = function (CL) {
     if (p) listen(p);
     if (u.zip && p && p.otaApply && w && w.setServerBasePath && (u.need || 1) <= API) {
       if (busy) return; busy = true; lset('otaerr', ''); bar('⬇ 0%'); CL.toast('اپڈیٹ ڈاؤن لوڈ ہو رہی ہے…', 'Downloading update…');
-      p.otaApply({ url: u.zip, urls: zipUrls(u), build: u.n }).then(function (r) { busy = false; bar(null); lset('otaerr', ''); ready = { path: r.path, n: u.n }; lset('otaready', ready); CL.toast('اپڈیٹ تیار ہے: "ابھی لگائیں" دبائیں یا ایپ دوبارہ کھولیں', 'Update ready: tap "Apply now" or reopen the app'); if (S.view === 'diag') V.diag(); else if (S.view === 'life') { var mo = $('#modal'); if (!mo || mo.hidden) setTimeout(function () { if (S.view === 'life') applyReady(); }, 1500); } }).catch(fail);
+      p.otaApply({ url: u.zip, urls: zipUrls(u), build: u.n, keep: window.CL_BUILD || 0, sha256: /^[0-9a-f]{64}$/.test(u.sum || '') ? u.sum : '' }).then(function (r) { busy = false; bar(null); lset('otaerr', ''); ready = { path: r.path, n: u.n }; lset('otaready', ready); CL.toast('اپڈیٹ تیار ہے: "ابھی لگائیں" دبائیں یا ایپ دوبارہ کھولیں', 'Update ready: tap "Apply now" or reopen the app'); if (S.view === 'diag') V.diag(); else if (S.view === 'life') { var mo = $('#modal'); if (!mo || mo.hidden) setTimeout(function () { if (S.view === 'life') applyReady(); }, 1500); } }).catch(fail);
     } else if (p && p.apkInstall && /\.apk(\?|$)/i.test(u.url || '')) {
       if (busy) return; busy = true; bar('⬇ 0%'); CL.toast('نئی ایپ ڈاؤن لوڈ ہو رہی ہے…', 'Downloading the new app…');
       p.apkInstall({ url: u.url, urls: [u.url] }).then(function (r) { busy = false; bar(null); if (r && r.needPerm) CL.toast('"اس سورس سے انسٹال کی اجازت" آن کریں، پھر دوبارہ دبائیں', 'Allow installs from this app, then tap again'); }).catch(function (e) { fail(e); setTimeout(function () { CL.openUrl(u.url); }, 2500); });
@@ -333,119 +333,260 @@ window.CLifeInit15 = function (CL) {
   var ot = lget('otatry', 0); if (ot && (window.CL_BUILD || 0) >= ot) { lset('otatry', 0); CL.toast('ایپ اپڈیٹ ہو گئی ✅', 'App updated ✅'); }
 
   /* ---------- my utility bills ---------- */
-  CL.regTool('bills', '🧾', 4, ['میری بلز', 'My bills'], 'money', ['K-Electric، SSGC، KWSB: نمبر، رقم، آخری تاریخ، یاد دہانی', 'K-Electric, SSGC, KWSB: number, amount, due date, reminders'], 'بل bill بجلی گیس پانی k-electric ke کے الیکٹرک ssgc sui gas سوئی گیس kwsb kwsc water پانی utility', true);
-  var BC = { ke: ['K-Electric', '⚡', 'https://www.ke.com.pk/', 'کے الیکٹرک'], ssgc: ['SSGC', '🔥', 'https://www.ssgc.com.pk/', 'سوئی سدرن گیس'], kwsb: ['KWSB', '💧', 'https://www.kwsc.gos.pk/', 'واٹر بورڈ'] };
-  /* older versions saved bills as a plain list (monthly day, paid per month): bring those in so nothing is lost */
-  function migrate(a) {
-    var d = { items: [], hist: [], legacy: [] }, now = new Date(), ym = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2);
-    a.forEach(function (b) {
-      if (!b || typeof b !== 'object') return;
-      var s = ((b.comp || '') + ' ' + (b.title || '') + ' ' + (b.type || '')).toLowerCase(), k = /ssgc|gas|sui/.test(s) ? 'ssgc' : /kwsb|kwsc|water|پانی/.test(s) ? 'kwsb' : /k-?electric|\bke\b|elec|bijli|بجلی/.test(s) ? 'ke' : '';
-      if (!k) { d.legacy.push(b); return; }
-      var day = Math.max(1, Math.min(28, +b.day || 10)), due = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + day).slice(-2);
-      var it = { co: k, num: String(b.ref || '').replace(/[^A-Za-z0-9]/g, ''), due: due }; if (+b.amt) it.amt = +b.amt; if (b.paid && b.paid[ym]) it.paid = true;
-      d.items.push(it);
-    });
-    lset('bills', d); return d;
+  CL.regTool('bills', '🧾', 4, ['میری بلز', 'My bills'], 'money', ['بجلی، گیس، پانی، فون، کرایہ: نمبر، رقم، آخری تاریخ، یاد دہانی', 'Electricity, gas, water, phone, rent: number, amount, due date, reminders'], 'بل bill بجلی گیس پانی k-electric ke کے الیکٹرک ssgc sngpl sui gas سوئی گیس kwsb kwsc water lesco iesco fesco mepco gepco pesco hesco sepco qesco tesco pitc wapda واپڈا ptcl کرایہ rent قسط instalment فیس fee utility', true);
+  /* company: [name, icon, bill page, Urdu name, kind, reference length on that page (0 = any)] */
+  var PITC = function (k, n) { return [n, '⚡', 'https://bill.pitc.com.pk/' + k + 'bill', n, 'elec', 14]; };
+  var BC = {
+    ke: ['K-Electric', '⚡', 'https://www.ke.com.pk/', 'کے الیکٹرک', 'elec', 0],
+    lesco: PITC('lesco', 'LESCO'), iesco: PITC('iesco', 'IESCO'), fesco: PITC('fesco', 'FESCO'), mepco: PITC('mepco', 'MEPCO'), gepco: PITC('gepco', 'GEPCO'),
+    pesco: PITC('pesco', 'PESCO'), hesco: PITC('hesco', 'HESCO'), sepco: PITC('sepco', 'SEPCO'), qesco: PITC('qesco', 'QESCO'), tesco: PITC('tesco', 'TESCO'),
+    pitc: ['PITC / WAPDA', '⚡', 'https://bill.pitc.com.pk/', 'واپڈا', 'elec', 14],
+    ssgc: ['SSGC', '🔥', 'https://viewbill.ssgc.com.pk/web/', 'سوئی سدرن گیس', 'gas', 10],
+    sngpl: ['SNGPL', '🔥', 'https://www.sngpl.com.pk/login.jsp?mdids=85', 'سوئی ناردرن گیس', 'gas', 11],
+    kwsb: ['KWSB', '💧', 'https://www.kwsc.gos.pk/', 'واٹر بورڈ', 'water', 0],
+    ptcl: ['PTCL', '🌐', 'https://ptcl.com.pk/', 'پی ٹی سی ایل', 'net', 0],
+    other: ['Other', '🧾', '', 'دیگر', 'other', 0]
+  };
+  var CO_ORDER = ['ke', 'lesco', 'iesco', 'fesco', 'mepco', 'gepco', 'pesco', 'hesco', 'sepco', 'qesco', 'tesco', 'ssgc', 'sngpl', 'kwsb', 'ptcl', 'other'];
+  var OTHER_IC = { rent: '🏠', inst: '💳', fee: '🎓', net: '🌐', water: '💧', gas: '🔥', elec: '⚡' };
+  function coOf(b) { return BC[b && b.co] || BC.other; }
+  function bname(b) { var c = coOf(b); return (b && b.name) || (b && b.co === 'other' ? tt('بل', 'Bill') : c[0]); }
+  function bicon(b) { return (b && b.co === 'other' && b.ic) || coOf(b)[1]; }
+  CL.billLabel = function (b) { return [bname(b), bicon(b)]; };
+  function pad2(n) { return ('0' + n).slice(-2); }
+  function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  /* accepts 2026-11-02, 2026-11-2, 02-11-2026, 02/11/2026, 2.11.2026; returns YYYY-MM-DD only for a real date */
+  function okDate(s) {
+    s = String(s || '').trim(); var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s), y, mo, da;
+    if (m) { y = +m[1]; mo = +m[2]; da = +m[3]; } else { m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/.exec(s); if (!m) return ''; da = +m[1]; mo = +m[2]; y = +m[3]; }
+    var d = new Date(y, mo - 1, da); return d.getFullYear() === y && d.getMonth() === mo - 1 && d.getDate() === da ? ymd(d) : '';
   }
-  function bdata() { var d = lget('bills', null); if (Array.isArray(d)) d = migrate(d); if (!d || !d.items) d = { items: [], hist: [] }; return d; }
+  function okUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) { if (/^[a-z]+:/i.test(u)) return ''; u = 'https://' + u; } try { var x = new URL(u); return x.hostname.indexOf('.') > 0 ? x.href : ''; } catch (e) { return ''; } }
+  function cleanNum(s) { return String(s || '').replace(/[^A-Za-z0-9]/g, ''); }
+  function uidb() { return U.uid ? U.uid() : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function cancelOld(ids) { ids = ids.filter(function (x) { return +x > 0; }); if (ids.length && U.cancelLN) U.cancelLN(ids); }
+  /* the first bills tool saved a plain list (any bill type, due day of month, paid per month) */
+  function fromOld(b, now, hist) {
+    var ym = now.getFullYear() + '-' + pad2(now.getMonth() + 1), comp = String(b.comp || ''), s = (comp + ' ' + (b.title || '') + ' ' + (b.type || '')).toLowerCase(), k = '';
+    var byComp = { 'k-electric': 'ke', 'ssgc': 'ssgc', 'sngpl': 'sngpl', 'ptcl': 'ptcl', 'lesco': 'lesco', 'iesco': 'iesco', 'fesco': 'fesco', 'mepco': 'mepco', 'gepco': 'gepco', 'pesco': 'pesco', 'hesco': 'hesco', 'qesco': 'qesco' };
+    if (byComp[comp.toLowerCase()]) k = byComp[comp.toLowerCase()];
+    else if (/^pitc/i.test(comp)) k = 'pitc';
+    else if (/ssgc|sui southern/.test(s)) k = 'ssgc';
+    else if (/sngpl|sui northern/.test(s)) k = 'sngpl';
+    else if (/kwsb|kwsc/.test(s)) k = 'kwsb';
+    else if (/k-?electric|\bke\b|کے الیکٹرک/.test(s)) k = 'ke';
+    else { var dm = /\b(lesco|iesco|fesco|mepco|gepco|pesco|hesco|sepco|qesco|tesco)\b/.exec(s); if (dm) k = dm[1]; }
+    var day = Math.max(1, Math.min(28, +b.day || 10)), it = { id: b.id || uidb(), co: k || 'other', due: now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(day), rd: Math.max(1, day - (+b.rem >= 0 ? +b.rem : 2)) };
+    if (b.title) it.name = String(b.title);
+    if (!k) { it.ic = OTHER_IC[b.type] || '🧾'; it.num = String(b.ref || '').trim(); } else it.num = cleanNum(b.ref);
+    if (+b.amt) it.amt = +b.amt;
+    if (b.paid && b.paid[ym]) it.paid = true;
+    Object.keys(b.paid || {}).forEach(function (m) { var a = +(b.paid[m] && b.paid[m].amt) || 0; if (a > 0 && /^\d{4}-\d{2}$/.test(m)) hist.push({ id: it.id, co: it.co, m: m, a: a }); });
+    return it;
+  }
+  function migrate(a) {
+    var d = { items: [], hist: [] }, now = new Date(), nids = [];
+    a.forEach(function (b) { if (!b || typeof b !== 'object') return; if (b.nid) nids.push(+b.nid); d.items.push(fromOld(b, now, d.hist)); });
+    cancelOld(nids); lset('bills', d); return d;
+  }
+  /* a paid bill whose due date is in an earlier month: the new month's bill is out, so it is due again (date estimated) */
+  function rollover(d) {
+    var ch = false, today = new Date(new Date().toDateString()), ym = today.getFullYear() * 12 + today.getMonth();
+    d.items.forEach(function (b) {
+      if (!b.paid || !okDate(b.due)) return;
+      var p = b.due.split('-'), dy = +p[2], m = +p[0] * 12 + (+p[1] - 1);
+      if (m >= ym || (m === ym - 1 && today.getDate() < billDay(b))) return;
+      var guard = 0; while (m < ym && guard++ < 36) m++;
+      var y = Math.floor(m / 12), mo = m % 12, last = new Date(y, mo + 1, 0).getDate();
+      if (b.amt) b.last = b.amt;
+      b.due = y + '-' + pad2(mo + 1) + '-' + pad2(Math.min(dy, last)); b.paid = false; b.amt = 0; b.est = true; ch = true;
+    });
+    return ch;
+  }
+  function bdata() {
+    var d = lget('bills', null), ch = false;
+    if (Array.isArray(d)) d = migrate(d);
+    if (!d || typeof d !== 'object' || !Array.isArray(d.items)) d = { items: [], hist: [] };
+    if (!Array.isArray(d.hist)) d.hist = [];
+    if (Array.isArray(d.legacy) && d.legacy.length) { /* earlier migration hid these: bring them back */
+      var now = new Date(), nids = []; d.legacy.forEach(function (b) { if (b && typeof b === 'object') { if (b.nid) nids.push(+b.nid); d.items.push(fromOld(b, now, d.hist)); } });
+      cancelOld(nids); ch = true;
+    }
+    if (d.legacy) { delete d.legacy; ch = true; }
+    d.items = d.items.filter(function (b) { return b && typeof b === 'object'; });
+    d.items.forEach(function (b) { if (!b.id) { b.id = uidb(); ch = true; } if (!BC[b.co]) { b.name = b.name || String(b.co || ''); b.co = 'other'; ch = true; } b.amt = +b.amt || 0; });
+    if (rollover(d)) ch = true;
+    if (ch) lset('bills', d);
+    return d;
+  }
   CL.billsData = bdata;
   function bsave(d) { lset('bills', d); remind(d); }
-  function dleft(due) { if (!due) return null; var t = new Date(due + 'T00:00:00'); return Math.round((t - new Date(new Date().toDateString())) / 86400000); }
+  function dleft(due) { var s = okDate(due); if (!s) return null; var t = new Date(s + 'T00:00:00'); return Math.round((t - new Date(new Date().toDateString())) / 86400000); }
+  CL.billDaysLeft = dleft;
+  /* reminder ids: 74100-74499 due-date alerts (2 per bill), 74500-74699 monthly "check the new bill"; 7410-7449 were used before */
   function remind(d) {
-    var n = [], i = 0;
-    d.items.forEach(function (b) {
-      if (b.paid || !b.due) return;
-      var t = new Date(b.due + 'T09:00:00');
-      [[3, 'کی آخری تاریخ 3 دن میں ہے', ' is due in 3 days'], [0, 'کی آخری تاریخ آج ہے', ' is due today']].forEach(function (k) {
-        var at = new Date(t.getTime() - k[0] * 86400000); if (at.getTime() > Date.now()) n.push({ id: 7410 + (i++), title: 'Cleanova Life', body: BC[b.co][0] + ' ' + tt('بل ' + k[1], 'bill' + k[2]) + (b.amt ? ' · Rs. ' + b.amt : ''), schedule: { at: at, allowWhileIdle: true } });
-      });
-    });
-    d.items.forEach(function (b, j) {
-      var day = billDay(b);
-      n.push({ id: 7430 + j, title: 'Cleanova Life', body: BC[b.co][1] + ' ' + BC[b.co][0] + ': ' + tt('نیا بل آنے کا وقت ہے، بل دیکھیں', 'time to check your new bill'), schedule: { on: { day: day, hour: 10, minute: 0 }, allowWhileIdle: true } });
+    var n = [];
+    d.items.slice(0, 200).forEach(function (b, j) {
+      if (!b.paid && !b.est && okDate(b.due)) {
+        var t = new Date(okDate(b.due) + 'T09:00:00');
+        [[3, 'کی آخری تاریخ 3 دن میں ہے', ' is due in 3 days'], [0, 'کی آخری تاریخ آج ہے', ' is due today']].forEach(function (k, x) {
+          var at = new Date(t.getTime() - k[0] * 86400000); if (at.getTime() > Date.now()) n.push({ id: 74100 + j * 2 + x, title: 'Cleanova Life', body: bname(b) + ' ' + tt('بل ' + k[1], 'bill' + k[2]) + (b.amt ? ' · Rs. ' + b.amt.toLocaleString('en') : ''), schedule: { at: at, allowWhileIdle: true } });
+        });
+      }
+      n.push({ id: 74500 + j, title: 'Cleanova Life', body: bicon(b) + ' ' + bname(b) + ': ' + tt('نیا بل آنے کا وقت ہے، بل دیکھیں', 'time to check your new bill'), schedule: { on: { day: billDay(b), hour: 10, minute: 0 }, allowWhileIdle: true } });
     });
     try {
-      var ids = []; for (var k = 7410; k < 7450; k++) ids.push({ id: k });
+      var ids = [], k; for (k = 7410; k < 7450; k++) ids.push({ id: k }); for (k = 74100; k < 74700; k++) ids.push({ id: k });
       var go = function () { if (n.length) U.scheduleLN(n); };
       if (CL.LN && CL.LN.cancel) CL.LN.cancel({ notifications: ids }).then(go, go); else go();
     } catch (e) { /* ignore */ }
   }
-  function billDay(b) { var d = +b.rd; if (d >= 1 && d <= 28) return d; var m = /-(\d{2})$/.exec(b.due || ''); return m ? Math.max(1, Math.min(28, +m[1] - 7)) : 5; }
+  function billDay(b) { var d = +b.rd; if (d >= 1 && d <= 28) return d; var m = /-(\d{2})$/.exec(okDate(b.due)); return m ? Math.max(1, Math.min(28, +m[1] - 7)) : 5; }
   function bsheet(h) { var m = $('#modal'); m.hidden = false; $('#sheet').innerHTML = '<div style="max-height:80vh;overflow-y:auto">' + h + '</div>'; }
   var INP = 'width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:0 12px;font-size:15px;margin-top:8px;direction:ltr';
-  /* "SSGC 4498860000 1050 2026-11-02, KWSB G0280405000, KE 0400010029501 10241 2026-11-10" */
+  function coKey(w, w2) {
+    w = String(w || '').toLowerCase().replace(/[:.]$/, '');
+    if (w === 'k' && /^-?electric$/i.test(w2 || '')) return ['ke', 2];
+    if (/^(ke|kel|k-?electric)$/.test(w)) return ['ke', 1];
+    if (/^(ssgc|gas|sui)$/.test(w)) return ['ssgc', 1];
+    if (w === 'sngpl') return ['sngpl', 1];
+    if (/^(kwsb|kwsc|water)$/.test(w)) return ['kwsb', 1];
+    if (/^(pitc|wapda)$/.test(w)) return ['pitc', 1];
+    if (BC[w] && w !== 'other') return [w, 1];
+    return null;
+  }
+  /* "SSGC 4498860000 1050 2026-11-02, KWSB G0280405000, KE 0400010029501 Rs.10,241 10/11/2026" */
   function parseLine(t) {
     var out = [];
-    String(t).split(/[,\n;]+/).forEach(function (seg) {
-      var w = seg.trim().split(/\s+/); if (w.length < 2) return;
-      var k = /ssgc|gas/i.test(w[0]) ? 'ssgc' : /kwsb|kwsc|water/i.test(w[0]) ? 'kwsb' : /^(ke|kel|k-?electric)$/i.test(w[0]) ? 'ke' : '';
-      if (!k) return;
-      var it = { co: k, num: w[1].replace(/[^A-Za-z0-9]/g, '') }, a = +w[2]; if (w[2] && !isNaN(a)) it.amt = a; if (w[3] && /^\d{4}-\d{2}-\d{2}$/.test(w[3])) it.due = w[3];
+    String(t).replace(/(\d),(?=\d{3}(?!\d))/g, '$1').split(/[,\n;]+/).forEach(function (seg) {
+      var w = seg.trim().split(/\s+/), k = coKey(w[0], w[1]); if (!k) return;
+      w = w.slice(k[1]); if (!w.length) return;
+      var it = { co: k[0], num: cleanNum(w[0]) }; if (!it.num) return;
+      w.slice(1).forEach(function (x) {
+        var dd = okDate(x); if (dd) { it.due = dd; return; }
+        var a = x.replace(/^rs\.?/i, ''); if (/^\d+(\.\d+)?$/.test(a) && +a > 0) it.amt = +a;
+      });
       out.push(it);
     });
     return out;
   }
-  function openBill(b) {
-    try { navigator.clipboard.writeText(b.num); } catch (e) { /* ignore */ }
-    CL.toast('نمبر کاپی ہو گیا: ' + b.num, 'Number copied: ' + b.num);
-    var W = CL.webOpen2; if (W) W(b.url || BC[b.co][2], BC[b.co][0], b.num); else CL.openUrl(b.url || BC[b.co][2]);
+  function copyNum(v) {
+    var ok = function () { CL.toast('نمبر کاپی ہو گیا: ' + v, 'Number copied: ' + v); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(v).then(ok, function () { /* the page fills the box anyway */ }); return; } } catch (e) { /* ignore */ }
   }
-  function editBill(i) {
-    var d = bdata(), b = i == null ? { co: 'ke', num: '' } : d.items[i];
-    bsheet('<b style="font-size:18px">' + (i == null ? tt('نیا بل', 'New bill') : BC[b.co][0]) + '</b>' +
-      (i == null ? '<div class="chips">' + Object.keys(BC).map(function (k) { return '<button class="chip' + (k === b.co ? ' on' : '') + '" data-bco="' + k + '">' + BC[k][0] + '</button>'; }).join('') + '</div>' : '') +
-      '<input id="bn" inputmode="text" placeholder="' + tt('کنزیومر / اکاؤنٹ نمبر', 'Consumer / account number') + '" value="' + esc(b.num || '') + '" style="' + INP + '">' +
-      '<input id="ba" inputmode="numeric" placeholder="' + tt('بل کی رقم (روپے)', 'Bill amount (Rs.)') + '" value="' + (b.amt || '') + '" style="' + INP + '">' +
-      '<input id="bd" type="date" value="' + (b.due || '') + '" style="' + INP + '">' +
-      '<div class="mut" style="font-size:12.5px;margin-top:8px">' + tt('ہر مہینے نئے بل کی یاد دہانی (تاریخ 1 سے 28)', 'Monthly reminder to check the new bill (day 1 to 28)') + '</div><input id="brd" inputmode="numeric" placeholder="5" value="' + (b.co && b.num ? billDay(b) : '') + '" style="' + INP + '"><input id="bu" placeholder="' + tt('بل دیکھنے کا لنک (اختیاری)', 'Bill page link (optional)') + '" value="' + esc(b.url || '') + '" style="' + INP + '">' +
-      '<button class="btn" id="bsv">' + tt('محفوظ کریں', 'Save') + '</button>' + (i != null ? '<button class="btn o" id="bdl" style="color:var(--red)">' + tt('ہٹائیں', 'Remove') + '</button>' : ''));
-    [].forEach.call(document.querySelectorAll('[data-bco]'), function (x) { x.onclick = function () { b.co = x.dataset.bco; [].forEach.call(document.querySelectorAll('[data-bco]'), function (y) { y.classList.toggle('on', y === x); }); }; });
-    $('#bsv').onclick = function () {
-      var n = $('#bn').value.replace(/[^A-Za-z0-9]/g, ''); if (!n) { CL.toast('نمبر لکھیں', 'Enter the number'); return; }
-      var it = { co: b.co, num: n, amt: +$('#ba').value || 0, due: $('#bd').value || '', url: ($('#bu').value || '').trim(), rd: Math.max(1, Math.min(28, +$('#brd').value || 0)) || 0, paid: b.paid && b.due === $('#bd').value && b.amt === (+$('#ba').value || 0) };
-      if (i == null) d.items.push(it); else d.items[i] = it;
+  function openBill(b) {
+    var url = okUrl(b.url) || coOf(b)[2];
+    if (!url) { CL.toast('بل کا لنک نہیں۔ "درست کریں" میں لنک ڈالیں', 'No bill link. Add one under "Edit"'); return; }
+    if (b.num) copyNum(b.num);
+    var W = CL.webOpen2; if (W) W(url, bname(b), b.co === 'other' ? '' : b.num); else CL.openUrl(url);
+  }
+  function findIdx(d, id) { for (var i = 0; i < d.items.length; i++) if (d.items[i].id === id) return i; return -1; }
+  function editBill(id) {
+    var d = bdata(), i = id == null ? -1 : findIdx(d, id), b = i < 0 ? { co: 'ke', num: '' } : d.items[i];
+    function body() {
+      var c = coOf(b), oth = b.co === 'other';
+      return '<b style="font-size:18px">' + (i < 0 ? tt('نیا بل', 'New bill') : esc(bname(b))) + '</b>' +
+        '<div class="chips" style="flex-wrap:wrap">' + CO_ORDER.map(function (k) { return '<button class="chip' + (k === b.co ? ' on' : '') + '" data-bco="' + k + '">' + BC[k][1] + ' ' + (k === 'other' ? tt('دیگر', 'Other') : BC[k][0]) + '</button>'; }).join('') + '</div>' +
+        '<input id="bnm" placeholder="' + (oth ? tt('نام (مثلاً کرایہ، انٹرنیٹ، اسکول فیس)', 'Name (e.g. Rent, Internet, School fee)') : tt('نام (اختیاری، مثلاً گھر، دکان)', 'Nickname (optional, e.g. Home, Shop)')) + '" value="' + esc(b.name || '') + '" style="' + INP + ';direction:auto">' +
+        '<input id="bn" inputmode="text" placeholder="' + (oth ? tt('اکاؤنٹ / ریفرنس نمبر (اختیاری)', 'Account / reference no. (optional)') : tt('کنزیومر / ریفرنس نمبر', 'Consumer / reference number') + (c[5] ? ' (' + c[5] + ')' : '')) + '" value="' + esc(b.num || '') + '" style="' + INP + '">' +
+        '<input id="ba" inputmode="decimal" placeholder="' + tt('بل کی رقم (روپے)', 'Bill amount (Rs.)') + '" value="' + esc(String(b.amt || '')) + '" style="' + INP + '">' +
+        '<div class="mut" style="font-size:12.5px;margin-top:8px">' + tt('آخری تاریخ', 'Due date') + '</div><input id="bd" type="date" value="' + esc(okDate(b.due)) + '" style="' + INP + ';margin-top:4px">' +
+        '<div class="mut" style="font-size:12.5px;margin-top:8px">' + tt('ہر مہینے نئے بل کی یاد دہانی (تاریخ 1 سے 28، خالی = آخری تاریخ سے 7 دن پہلے)', 'Monthly reminder to check the new bill (day 1 to 28; empty = 7 days before the due date)') + '</div><input id="brd" inputmode="numeric" placeholder="' + billDay(b) + '" value="' + (+b.rd >= 1 && +b.rd <= 28 ? +b.rd : '') + '" style="' + INP + ';margin-top:4px">' +
+        '<input id="bu" placeholder="' + (oth ? tt('بل / ادائیگی کا لنک (اختیاری)', 'Bill or payment link (optional)') : tt('اپنا لنک (اختیاری، ورنہ ' + c[0] + ' کی سائٹ)', 'Own link (optional, else the ' + c[0] + ' site)')) + '" value="' + esc(b.url || '') + '" style="' + INP + '">' +
+        '<button class="btn" id="bsv">' + tt('محفوظ کریں', 'Save') + '</button>' + (i >= 0 ? '<button class="btn o" id="bdl" style="color:var(--red)">' + tt('ہٹائیں', 'Remove') + '</button>' : '');
+    }
+    function wire() {
+      [].forEach.call(document.querySelectorAll('[data-bco]'), function (x) { x.onclick = function () { keep(); b.co = x.dataset.bco; bsheet(body()); wire(); }; });
+      $('#bsv').onclick = save;
+      if (i >= 0) $('#bdl').onclick = function () { if (!confirm(tt('یہ بل ہٹا دیں؟', 'Remove this bill?'))) return; d.items.splice(i, 1); bsave(d); $('#modal').hidden = true; V.bills(); };
+    }
+    /* keep typed values when the company chip changes */
+    function keep() { b = Object.assign({}, b, { name: $('#bnm').value.trim(), num: $('#bn').value.trim(), amt: $('#ba').value.trim(), due: $('#bd').value, rd: +$('#brd').value || 0, url: $('#bu').value.trim() }); }
+    function save() {
+      var oth = b.co === 'other', c = coOf(b), name = $('#bnm').value.trim(), n = oth ? $('#bn').value.trim() : cleanNum($('#bn').value);
+      if (oth && !name) { CL.toast('نام لکھیں', 'Enter a name'); return; }
+      if (!oth && !n) { CL.toast('نمبر لکھیں', 'Enter the number'); return; }
+      var rawU = $('#bu').value.trim(), url = okUrl(rawU); if (rawU && !url) { CL.toast('درست لنک لکھیں (https://…)', 'Enter a valid link (https://…)'); return; }
+      var amt = Math.max(0, parseFloat(String($('#ba').value).replace(/,/g, '')) || 0), due = okDate($('#bd').value), rdv = parseInt($('#brd').value, 10);
+      var old = i >= 0 ? d.items[i] : {}, it = Object.assign({}, old, { co: b.co, num: n, amt: amt, due: due, url: url, rd: rdv >= 1 && rdv <= 28 ? rdv : 0 });
+      if (name) it.name = name; else delete it.name;
+      if (!oth) delete it.ic; else it.ic = it.ic || '🧾';
+      if (!it.id) it.id = uidb();
+      it.est = !!(old.est && due === old.due && !amt);
+      it.paid = !!(old.paid && due === old.due);
+      if (it.paid) { var mo = (due || ymd(new Date())).slice(0, 7); d.hist = d.hist.filter(function (y) { return !(y.id === it.id && y.m === mo); }); if (amt) d.hist.push({ id: it.id, co: it.co, m: mo, a: amt }); }
+      if (i < 0) d.items.push(it); else d.items[i] = it;
       bsave(d); $('#modal').hidden = true; V.bills();
-    };
-    if (i != null) $('#bdl').onclick = function () { d.items.splice(i, 1); bsave(d); $('#modal').hidden = true; V.bills(); };
+      if (c[5] && n.length !== c[5] && /^\d+$/.test(n)) CL.toast(c[0] + ': عام طور پر ' + c[5] + ' ہندسوں کا نمبر ہوتا ہے، دوبارہ دیکھ لیں', c[0] + ': numbers are usually ' + c[5] + ' digits, please check');
+    }
+    bsheet(body()); wire();
   }
   function importSheet() {
-    bsheet('<b style="font-size:18px">' + tt('نمبر ایک ساتھ ڈالیں', 'Paste all numbers') + '</b><p class="note">' + tt('ایک لائن چپکائیں، مثلاً: SSGC 4498860000 1050 2026-11-02, KWSB G0280405000, KE 0400010029501 10241 2026-11-10 (رقم اور تاریخ اختیاری ہیں)', 'Paste one line, e.g.: SSGC 4498860000 1050 2026-11-02, KWSB G0280405000, KE 0400010029501 10241 2026-11-10 (amount and date are optional)') + '</p><textarea id="bp" rows="4" style="' + INP + ';padding:10px"></textarea><button class="btn" id="bpg">' + tt('شامل کریں', 'Add') + '</button>');
+    bsheet('<b style="font-size:18px">' + tt('نمبر ایک ساتھ ڈالیں', 'Paste all numbers') + '</b><p class="note">' + tt('ہر بل الگ لائن یا کومے سے، مثلاً: SSGC 4498860000 1050 2026-11-02, KWSB G0280405000, LESCO 04111234567890 3200 15-11-2026, KE 0400010029501 (رقم اور تاریخ اختیاری ہیں)', 'One bill per line or comma, e.g.: SSGC 4498860000 1050 2026-11-02, KWSB G0280405000, LESCO 04111234567890 3200 15-11-2026, KE 0400010029501 (amount and date are optional)') + '</p><textarea id="bp" rows="4" style="' + INP + ';padding:10px"></textarea><button class="btn" id="bpg">' + tt('شامل کریں', 'Add') + '</button>');
     $('#bpg').onclick = function () {
       var l = parseLine($('#bp').value); if (!l.length) { CL.toast('کوئی نمبر نہیں ملا', 'No numbers found'); return; }
-      var d = bdata(); l.forEach(function (n) { var k = -1; d.items.forEach(function (x, j) { if (x.co === n.co && x.num === n.num) k = j; }); if (k >= 0) d.items[k] = Object.assign(d.items[k], n); else d.items.push(n); });
+      var d = bdata(); l.forEach(function (n) { var k = -1; d.items.forEach(function (x, j) { if (x.co === n.co && x.num === n.num) k = j; }); if (k >= 0) { if (n.due && n.due !== d.items[k].due) { d.items[k].paid = false; d.items[k].est = false; } d.items[k] = Object.assign(d.items[k], n); } else { n.id = uidb(); d.items.push(n); } });
       bsave(d); $('#modal').hidden = true; V.bills(); CL.toast(l.length + ' بل شامل ہوئے', l.length + ' bills added');
     };
+  }
+  function status(b) {
+    var left = dleft(b.due);
+    if (b.paid) return ['✅', tt('ادا ہو گیا', 'Paid'), '#22c55e', 9e9];
+    if (left == null) return ['', '', 'var(--mut)', 8e9];
+    if (b.est) return ['🆕', tt('نیا بل آ گیا ہوگا، رقم اور تاریخ درست کریں', 'New bill is likely out: check and update'), '#38bdf8', left];
+    if (left < 0) return ['⚠️', tt('آخری تاریخ گزر گئی (' + (-left) + ' دن)', 'Overdue (' + (-left) + ' days)'), '#ef4444', left];
+    if (left === 0) return ['⏰', tt('آج آخری تاریخ', 'Due today'), '#f59e0b', left];
+    return [left <= 3 ? '⏰' : '', tt(left + ' دن باقی', left + ' days left'), left <= 3 ? '#f59e0b' : 'var(--mut)', left];
+  }
+  function markPaid(d, b, amt) {
+    var mo = (okDate(b.due) || ymd(new Date())).slice(0, 7);
+    d.hist = d.hist.filter(function (y) { return !(y.id ? y.id === b.id : y.co === b.co && !y.n) || y.m !== mo; });
+    b.paid = !b.paid;
+    if (b.paid) { if (amt > 0) b.amt = amt; b.est = false; if (b.amt) d.hist.push({ id: b.id, co: b.co, m: mo, a: b.amt }); }
+    bsave(d); V.bills();
   }
   V.bills = function () {
     begin('bills', T('میری بلز', 'My bills'));
     var d = bdata(), h = '';
-    var due = d.items.filter(function (b) { return !b.paid && b.amt; }), tot = due.reduce(function (a, b) { return a + b.amt; }, 0);
-    h += '<div class="card" style="margin-top:8px"><div class="kv"><span>' + tt('کل ادائیگی باقی', 'Total unpaid') + '</span><b style="font-size:22px;direction:ltr">Rs. ' + tot.toLocaleString('en') + '</b></div></div>';
+    var open = d.items.filter(function (b) { return !b.paid; }), tot = open.reduce(function (a, b) { return a + (+b.amt || 0); }, 0), late = open.filter(function (b) { var l = dleft(b.due); return !b.est && l != null && l < 0; }).length;
+    h += '<div class="card" style="margin-top:8px"><div class="kv"><span>' + tt('کل ادائیگی باقی', 'Total unpaid') + '</span><b style="font-size:22px;direction:ltr">Rs. ' + Math.round(tot).toLocaleString('en') + '</b></div>' + (late ? '<div class="kv" style="border:0"><span style="color:#ef4444">⚠️ ' + tt(late + ' بل کی آخری تاریخ گزر گئی', late + ' overdue') + '</span></div>' : '') + '</div>';
     if (!d.items.length) h += '<div class="card center mut">' + tt('ابھی کوئی بل نہیں۔ نیچے سے نمبر شامل کریں۔', 'No bills yet. Add your numbers below.') + '</div>';
-    d.items.forEach(function (b, i) {
-      var left = dleft(b.due), st = b.paid ? ['✅', tt('ادا ہو گیا', 'Paid'), '#22c55e'] : left == null ? ['', '', 'var(--mut)'] : left < 0 ? ['⚠️', tt('آخری تاریخ گزر گئی (' + (-left) + ' دن)', 'Overdue (' + (-left) + ' days)'), '#ef4444'] : left <= 3 ? ['⏰', tt(left + ' دن باقی', left + ' days left'), '#f59e0b'] : ['', tt(left + ' دن باقی', left + ' days left'), 'var(--mut)'];
-      h += '<div class="card"><div class="kv" style="border:0"><span style="font-size:17px"><b>' + BC[b.co][1] + ' ' + BC[b.co][0] + '</b></span><b style="direction:ltr;font-size:20px">' + (b.amt ? 'Rs. ' + b.amt.toLocaleString('en') : '–') + '</b></div>' +
-        '<div class="kv" style="border:0"><span class="mut" style="direction:ltr">' + esc(b.num) + '</span><span style="color:' + st[2] + '">' + st[0] + ' ' + st[1] + '</span></div>' + (b.due ? '<div class="mut" style="font-size:12.5px;direction:ltr">' + tt('آخری تاریخ: ', 'Due: ') + b.due + '</div>' : '') + '<div class="mut" style="font-size:12.5px">🔔 ' + tt('ہر مہینے ' + billDay(b) + ' تاریخ کو یاد دہانی', 'Reminder on day ' + billDay(b) + ' every month') + '</div>' +
-        '<div class="chips"><button class="chip on" data-bo="' + i + '">🔎 ' + tt('بل دیکھیں', 'View bill') + '</button><button class="chip" data-bp="' + i + '">' + (b.paid ? tt('↺ باقی کریں', '↺ Unpaid') : '✔ ' + tt('ادا کر دیا', 'Mark paid')) + '</button><button class="chip" data-be="' + i + '">✎ ' + tt('درست کریں', 'Edit') + '</button></div></div>';
+    var rows = d.items.map(function (b) { return { b: b, s: status(b) }; }).sort(function (x, y) { return x.s[3] - y.s[3]; });
+    rows.forEach(function (r) {
+      var b = r.b, st = r.s, canView = !!(okUrl(b.url) || coOf(b)[2]);
+      h += '<div class="card"><div class="kv" style="border:0"><span style="font-size:17px"><b dir="auto">' + bicon(b) + ' ' + esc(bname(b)) + '</b>' + (b.name && b.co !== 'other' ? ' <small class="mut">' + esc(coOf(b)[0]) + '</small>' : '') + '</span><b style="direction:ltr;font-size:20px">' + (b.amt ? 'Rs. ' + b.amt.toLocaleString('en') : '–') + '</b></div>' +
+        '<div class="kv" style="border:0"><span class="mut" style="direction:ltr">' + esc(b.num || '') + '</span><span style="color:' + st[2] + '">' + st[0] + ' ' + st[1] + '</span></div>' +
+        (okDate(b.due) ? '<div class="mut" style="font-size:12.5px;direction:ltr">' + tt('آخری تاریخ: ', 'Due: ') + okDate(b.due) + (b.est ? ' (' + tt('اندازہ', 'estimated') + ')' : '') + '</div>' : '') +
+        (b.est && b.last ? '<div class="mut" style="font-size:12.5px">' + tt('پچھلا بل: ', 'Last bill: ') + 'Rs. ' + (+b.last).toLocaleString('en') + '</div>' : '') +
+        '<div class="mut" style="font-size:12.5px">🔔 ' + tt('ہر مہینے ' + billDay(b) + ' تاریخ کو یاد دہانی', 'Reminder on day ' + billDay(b) + ' every month') + '</div>' +
+        '<div class="chips">' + (canView ? '<button class="chip on" data-bo="' + esc(b.id) + '">🔎 ' + tt('بل دیکھیں', 'View bill') + '</button>' : '') + '<button class="chip" data-bp="' + esc(b.id) + '">' + (b.paid ? tt('↺ باقی کریں', '↺ Unpaid') : '✔ ' + tt('ادا کر دیا', 'Mark paid')) + '</button><button class="chip" data-be="' + esc(b.id) + '">✎ ' + tt('درست کریں', 'Edit') + '</button></div></div>';
     });
     h += '<button class="btn" id="bad">＋ ' + tt('بل شامل کریں', 'Add bill') + '</button><button class="btn o" id="bim">📋 ' + tt('سب نمبر ایک ساتھ ڈالیں', 'Paste all numbers') + '</button>';
     var hist = d.hist || [];
     if (hist.length) {
-      var by = {}; hist.forEach(function (x) { by[x.m] = (by[x.m] || 0) + x.a; }); var ms = Object.keys(by).sort().slice(-6), mx = Math.max.apply(null, ms.map(function (k) { return by[k]; })) || 1;
-      h += '<div class="sec">' + tt('پچھلے مہینے', 'PAST MONTHS') + '</div><div class="card">' + ms.map(function (k) { return '<div class="kv" style="border:0"><span style="direction:ltr">' + k + '</span><b style="direction:ltr">Rs. ' + by[k].toLocaleString('en') + '</b></div><div class="mbar" style="margin-top:0"><i style="width:' + (by[k] / mx * 100) + '%;background:#38bdf8"></i></div>'; }).join('') + '</div>';
+      var by = {}; hist.forEach(function (x) { if (/^\d{4}-\d{2}$/.test(x.m) && +x.a > 0) by[x.m] = (by[x.m] || 0) + (+x.a); }); var ms = Object.keys(by).sort().slice(-6), mx = Math.max.apply(null, ms.map(function (k) { return by[k]; }).concat([1]));
+      if (ms.length) h += '<div class="sec">' + tt('پچھلے مہینے', 'PAST MONTHS') + '</div><div class="card">' + ms.map(function (k) { return '<div class="kv" style="border:0"><span style="direction:ltr">' + k + '</span><b style="direction:ltr">Rs. ' + Math.round(by[k]).toLocaleString('en') + '</b></div><div class="mbar" style="margin-top:0"><i style="width:' + (by[k] / mx * 100) + '%;background:#38bdf8"></i></div>'; }).join('') + '</div>';
     }
+    var ec = lget('bills.est', { rate: '', fixed: '', tax: '' }) || {};
+    h += '<div class="sec">' + tt('بجلی بل کا اندازہ', 'ELECTRICITY ESTIMATE') + '</div><div class="card"><div class="mut" style="font-size:12.5px">' + tt('یونٹ', 'Units') + '</div><input id="eu" inputmode="decimal" style="' + INP + ';margin-top:4px"><div class="mut" style="font-size:12.5px;margin-top:8px">' + tt('فی یونٹ ریٹ (Rs)', 'Rate / unit (Rs)') + '</div><input id="er" inputmode="decimal" value="' + esc(ec.rate || '') + '" style="' + INP + ';margin-top:4px"><div class="mut" style="font-size:12.5px;margin-top:8px">' + tt('فکسڈ چارجز (Rs) اور ٹیکس %', 'Fixed charges (Rs) and tax %') + '</div><div style="display:flex;gap:8px"><input id="ef" inputmode="decimal" value="' + esc(ec.fixed || '') + '" style="' + INP + '"><input id="et" inputmode="decimal" value="' + esc(ec.tax || '') + '" style="' + INP + '"></div><div class="center" style="margin-top:10px"><b id="eo" style="font-size:22px;direction:ltr;display:block">—</b></div><p class="note">' + tt('ریٹ اپنے پچھلے بل سے دیکھ کر لکھیں؛ سلیب اور ٹیرف بدلتے رہتے ہیں اس لیے یہ صرف موٹا اندازہ ہے۔', 'Take the rate from your last bill. Tariffs and slabs change, so this is only a rough estimate.') + '</p></div>';
     h += '<div class="sec">' + tt('بلز کی خبریں', 'BILLS NEWS') + '</div><div class="card" id="bnews"><span class="mut">…</span></div>';
-    h += '<p class="note">' + tt('نمبر صرف آپ کے فون میں رہتے ہیں۔ "بل دیکھیں" دبانے پر نمبر کاپی ہو جاتا ہے اور کمپنی کی اصل سائٹ کھلتی ہے، کیپچا ہو تو آپ خود لکھیں۔ رقم اور تاریخ بل دیکھ کر درست کر دیں تو یاد دہانی خود لگ جاتی ہے (آخری تاریخ سے 3 دن پہلے اور اسی دن)۔', 'Numbers stay on your phone. "View bill" copies the number and opens the company\'s own site; type the captcha yourself if asked. Enter the amount and due date and reminders are set for 3 days before and on the due date.') + '</p>' + CL.footer();
+    h += '<p class="note">' + tt('نمبر صرف آپ کے فون میں رہتے ہیں۔ "بل دیکھیں" دبانے پر نمبر کاپی ہو جاتا ہے اور کمپنی کی اصل سائٹ کھلتی ہے، کیپچا ہو تو آپ خود لکھیں۔ رقم اور تاریخ بل دیکھ کر درست کر دیں تو یاد دہانی خود لگ جاتی ہے (آخری تاریخ سے 3 دن پہلے اور اسی دن)۔ ادا شدہ بل اگلے مہینے خود دوبارہ "باقی" ہو جاتا ہے۔', 'Numbers stay on your phone. "View bill" copies the number and opens the company\'s own site; type the captcha yourself if asked. Enter the amount and due date and reminders are set for 3 days before and on the due date. A paid bill comes back as due when the next month\'s bill is out.') + '</p>' + CL.footer();
     $('#body').innerHTML = h;
-    [].forEach.call(document.querySelectorAll('[data-bo]'), function (x) { x.onclick = function () { openBill(d.items[+x.dataset.bo]); }; });
-    [].forEach.call(document.querySelectorAll('[data-be]'), function (x) { x.onclick = function () { editBill(+x.dataset.be); }; });
+    function byId(id) { var i = findIdx(d, id); return i < 0 ? null : d.items[i]; }
+    [].forEach.call(document.querySelectorAll('[data-bo]'), function (x) { x.onclick = function () { var b = byId(x.dataset.bo); if (b) openBill(b); }; });
+    [].forEach.call(document.querySelectorAll('[data-be]'), function (x) { x.onclick = function () { editBill(x.dataset.be); }; });
     [].forEach.call(document.querySelectorAll('[data-bp]'), function (x) { x.onclick = function () {
-      var b = d.items[+x.dataset.bp]; b.paid = !b.paid; var mo = (b.due || new Date().toISOString().slice(0, 10)).slice(0, 7);
-      d.hist = (d.hist || []).filter(function (y) { return !(y.co === b.co && y.m === mo); }); if (b.paid && b.amt) d.hist.push({ co: b.co, m: mo, a: b.amt });
-      bsave(d); V.bills();
+      var b = byId(x.dataset.bp); if (!b) return;
+      if (b.paid || b.amt) { markPaid(d, b, 0); return; }
+      CL.ask(tt('ادا کی گئی رقم (خالی چھوڑ سکتے ہیں)', 'Amount paid (optional)'), '', function (v) { markPaid(d, b, parseFloat(String(v || '').replace(/,/g, '')) || 0); });
     }; });
     $('#bad').onclick = function () { editBill(null); }; $('#bim').onclick = importSheet;
+    var est = function () {
+      var num = function (id) { return parseFloat(String($('#' + id).value).replace(/,/g, '')); }, u = num('eu'), r = num('er'), f = num('ef') || 0, tx = num('et') || 0;
+      lset('bills.est', { rate: $('#er').value, fixed: $('#ef').value, tax: $('#et').value });
+      $('#eo').textContent = isNaN(u) || isNaN(r) ? '—' : 'Rs ' + Math.round((u * r + f) * (1 + tx / 100)).toLocaleString('en');
+    };
+    ['eu', 'er', 'ef', 'et'].forEach(function (id) { $('#' + id).oninput = est; });
     function news() {
       var el = $('#bnews'); if (!el) return; var l = CL.newsBills ? CL.newsBills() : [];
       el.innerHTML = l.length ? l.map(function (x) { return '<div class="kv" style="border:0;padding:6px 0"><a data-nl2="' + esc(x.l) + '" style="flex:1;cursor:pointer;direction:ltr;text-align:left;font-size:13.5px">' + esc(x.t) + '</a></div>'; }).join('') + '<button class="btn o" id="bnall">' + tt('سب خبریں', 'All bills news') + '</button>' : '<span class="mut">' + tt('ابھی کوئی خبر نہیں', 'No news yet') + '</span>';

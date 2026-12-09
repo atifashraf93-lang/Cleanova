@@ -43,6 +43,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FamilyAlertPlugin.class);
         registerPlugin(StudioPlugin.class);
         registerPlugin(SensePlugin.class);
+        registerPlugin(SpeechPlugin.class);
         guardOta();
         super.onCreate(savedInstanceState);
         stash(getIntent());

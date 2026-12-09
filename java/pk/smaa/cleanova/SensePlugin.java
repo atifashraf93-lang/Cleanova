@@ -164,37 +164,69 @@ public class SensePlugin extends Plugin {
         c.setReadTimeout(60000);
         c.setInstanceFollowRedirects(true);
         c.setRequestProperty("User-Agent", "CleanovaLife");
-        int code = c.getResponseCode();
-        if (code / 100 != 2) throw new Exception("http " + code);
-        long total = c.getContentLengthLong();
-        InputStream in = c.getInputStream();
-        OutputStream os = new FileOutputStream(out);
-        byte[] buf = new byte[65536];
-        long got = 0;
-        int last = -1;
-        int n;
-        while ((n = in.read(buf)) > 0) {
-            os.write(buf, 0, n);
-            got += n;
-            if (total > 0) {
-                int pct = (int) (got * 100 / total);
-                if (pct != last) { last = pct; JSObject o = new JSObject(); o.put("pct", pct); notifyListeners(evt, o); }
+        InputStream in = null;
+        OutputStream os = null;
+        try {
+            int code = c.getResponseCode();
+            if (code / 100 != 2) throw new Exception("http " + code);
+            /* a redirect must not leave HTTPS */
+            if (!"https".equalsIgnoreCase(c.getURL().getProtocol())) throw new Exception("not https");
+            long total = c.getContentLengthLong();
+            in = c.getInputStream();
+            os = new FileOutputStream(out);
+            byte[] buf = new byte[65536];
+            long got = 0;
+            int last = -1;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                os.write(buf, 0, n);
+                got += n;
+                if (total > 0) {
+                    int pct = (int) (got * 100 / total);
+                    if (pct != last) { last = pct; JSObject o = new JSObject(); o.put("pct", pct); notifyListeners(evt, o); }
+                }
             }
+            if (total > 0 && got != total) throw new Exception("incomplete");
+        } finally {
+            try { if (os != null) os.close(); } catch (Throwable t) { /* ignore */ }
+            try { if (in != null) in.close(); } catch (Throwable t) { /* ignore */ }
+            c.disconnect();
         }
-        os.close();
-        in.close();
-        c.disconnect();
-        if (total > 0 && got != total) throw new Exception("incomplete");
+    }
+
+    private static String sha256(File f) throws Exception {
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        InputStream in = new java.io.FileInputStream(f);
+        try { byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) md.update(b, 0, n); } finally { in.close(); }
+        StringBuilder s = new StringBuilder();
+        for (byte x : md.digest()) s.append(String.format("%02x", x));
+        return s.toString();
+    }
+
+    /** Downloads from the first address that works and, when a checksum is given, only accepts a file that matches it. */
+    private void fetchChecked(java.util.List<String> list, File out, String evt, String want) throws Exception {
+        if (want == null || want.length() == 0) { fetchAny(list, out, evt); return; }
+        StringBuilder err = new StringBuilder();
+        for (String u : list) {
+            try {
+                fetchAny(java.util.Collections.singletonList(u), out, evt);
+                if (sha256(out).equalsIgnoreCase(want)) return;
+                err.append(u).append(": checksum mismatch | ");
+                out.delete();
+            } catch (Throwable t) { err.append(t.getMessage()).append(" | "); }
+        }
+        throw new Exception(err.toString());
     }
 
     private java.util.List<String> urls(PluginCall call) {
         java.util.List<String> l = new java.util.ArrayList<String>();
         try {
             com.getcapacitor.JSArray a = call.getArray("urls");
-            if (a != null) for (int i = 0; i < a.length(); i++) { String x = a.getString(i); if (x != null && x.startsWith("http") && !l.contains(x)) l.add(x); }
+            if (a != null) for (int i = 0; i < a.length(); i++) { String x = a.getString(i); if (x != null && x.startsWith("https://") && !l.contains(x)) l.add(x); }
         } catch (Throwable t) { /* ignore */ }
         String u = call.getString("url", "");
-        if (u != null && u.startsWith("http") && !l.contains(u)) l.add(u);
+        /* updates are only downloaded over HTTPS: plain http could be swapped on the way (public Wi-Fi) */
+        if (u != null && u.startsWith("https://") && !l.contains(u)) l.add(u);
         return l;
     }
 
@@ -227,43 +259,47 @@ public class SensePlugin extends Plugin {
     public void otaApply(final PluginCall call) {
         final java.util.List<String> list = urls(call);
         final long build = call.getData().optLong("build", 0L);
+        /* the bundle the app is running from right now must survive until the switch, or its lazy files (QR, images) vanish */
+        final long keep = call.getData().optLong("keep", 0L);
+        final String sum = call.getString("sha256", "");
         new Thread(new Runnable() {
             @Override public void run() {
+                File dir = null;
                 try {
                     if (list.isEmpty() || build <= 0) throw new Exception("bad args");
                     File base = new File(ctx().getFilesDir(), "ota");
                     File zip = new File(ctx().getCacheDir(), "ota.zip");
-                    fetchAny(list, zip, "otaProgress");
-                    File dir = new File(base, String.valueOf(build));
+                    fetchChecked(list, zip, "otaProgress", sum);
+                    dir = new File(base, String.valueOf(build));
                     wipe(dir);
                     dir.mkdirs();
                     String root = dir.getCanonicalPath() + File.separator;
                     ZipFile z = new ZipFile(zip);
-                    Enumeration<? extends ZipEntry> en = z.entries();
-                    while (en.hasMoreElements()) {
-                        ZipEntry e = en.nextElement();
-                        File o = new File(dir, e.getName());
-                        if (!o.getCanonicalPath().startsWith(root)) throw new Exception("bad entry");
-                        if (e.isDirectory()) { o.mkdirs(); continue; }
-                        o.getParentFile().mkdirs();
-                        InputStream in = z.getInputStream(e);
-                        OutputStream os = new FileOutputStream(o);
-                        byte[] b = new byte[32768];
-                        int n;
-                        while ((n = in.read(b)) > 0) os.write(b, 0, n);
-                        os.close();
-                        in.close();
-                    }
-                    z.close();
-                    zip.delete();
-                    if (!new File(dir, "index.html").exists()) { wipe(dir); throw new Exception("no index"); }
+                    try {
+                        Enumeration<? extends ZipEntry> en = z.entries();
+                        while (en.hasMoreElements()) {
+                            ZipEntry e = en.nextElement();
+                            File o = new File(dir, e.getName());
+                            if (!o.getCanonicalPath().startsWith(root)) throw new Exception("bad entry");
+                            if (e.isDirectory()) { o.mkdirs(); continue; }
+                            o.getParentFile().mkdirs();
+                            InputStream in = z.getInputStream(e);
+                            OutputStream os = new FileOutputStream(o);
+                            try {
+                                byte[] b = new byte[32768];
+                                int n;
+                                while ((n = in.read(b)) > 0) os.write(b, 0, n);
+                            } finally { os.close(); in.close(); }
+                        }
+                    } finally { z.close(); zip.delete(); }
+                    if (!new File(dir, "index.html").exists()) throw new Exception("no index");
                     File[] old = base.listFiles();
-                    if (old != null) for (File x : old) if (!x.getName().equals(String.valueOf(build))) wipe(x);
+                    if (old != null) for (File x : old) if (!x.getName().equals(String.valueOf(build)) && !(keep > 0 && x.getName().equals(String.valueOf(keep)))) wipe(x);
                     getContext().getSharedPreferences(OTA_PREFS, Context.MODE_PRIVATE).edit().putBoolean("ok", false).putInt("boots", 0).apply();
                     JSObject r = new JSObject();
                     r.put("path", dir.getAbsolutePath());
                     call.resolve(r);
-                } catch (Throwable t) { call.reject("ota: " + t); }
+                } catch (Throwable t) { if (dir != null) wipe(dir); call.reject("ota: " + t); }
             }
         }).start();
     }
