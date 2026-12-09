@@ -14,6 +14,8 @@ body { background: var(--bg); color: var(--text); font-family: 'Noto Naskh Arabi
 body.en { font-family: system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; line-height: 1.5; }
 #app { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); background: radial-gradient(120% 45% at 50% 0%, var(--glow) 0%, var(--bg) 70%); }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+textarea, input, select { font-family: inherit; }
+body.en textarea, body.en input, body.en select { font-family: system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; }
 .top { display: flex; align-items: center; gap: 10px; padding: 12px 18px 4px; flex: none; }
 .logo { width: 40px; height: 40px; border-radius: 13px; background: linear-gradient(135deg,var(--acc),var(--acc2)); display: flex; align-items: center; justify-content: center; color: #04201a; font-size: 20px; flex: none; }
 .top h1 { font-size: 21px; flex: 1; line-height: 1.35; font-weight: 700; }
@@ -119,6 +121,7 @@ body:not(.en) .big { text-align: start; }
 .av { direction: ltr; font-size: 12.5px; color: var(--mut); white-space: nowrap; font-family: system-ui, sans-serif; }
 </style>
 <link rel="stylesheet" href="life.css">
+<link rel="stylesheet" href="look.css">
 </head>
 <body>
 <div id="app">

@@ -95,6 +95,12 @@ jobs:
           sed -i 's#</application>#    <service android:name=".SpeedService" android:exported="false" android:foregroundServiceType="location" />\n</application>#' $M
           grep -n "SpeedService\|SYSTEM_ALERT" $M
 
+      - name: Text to voice can reach the phone's speech engine (Android 11+ package visibility)
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n</manifest>#' $M
+          grep -n "TTS_SERVICE" $M
+
       - name: App icons
         run: |
           RES=android/app/src/main/res

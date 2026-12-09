@@ -38,7 +38,6 @@ import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -65,7 +64,7 @@ public class SpeechPlugin extends Plugin {
     private int state = 0; /* main thread only: 0 none, 1 starting, 2 ready */
     private final List<Object[]> pending = new ArrayList<>();
     private final Map<String, CountDownLatch> latches = new ConcurrentHashMap<>();
-    private final Set<String> failed = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+    private final Map<String, Integer> failed = new ConcurrentHashMap<>();
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean cancel = false;
@@ -73,19 +72,25 @@ public class SpeechPlugin extends Plugin {
 
     private final UtteranceProgressListener prog = new UtteranceProgressListener() {
         @Override public void onStart(String id) { /* unused */ }
-        @Override public void onDone(String id) { done(id, true); }
+        @Override public void onDone(String id) { done(id, 0); }
         @SuppressWarnings("deprecation")
-        @Override public void onError(String id) { done(id, false); }
-        @Override public void onError(String id, int code) { done(id, false); }
-        @Override public void onStop(String id, boolean interrupted) { done(id, false); }
+        @Override public void onError(String id) { done(id, TextToSpeech.ERROR); }
+        @Override public void onError(String id, int code) { done(id, code == 0 ? TextToSpeech.ERROR : code); }
+        @Override public void onStop(String id, boolean interrupted) { done(id, STOPPED); }
     };
 
-    private void done(String id, boolean ok) {
+    private static final int STOPPED = -100;
+
+    /** code 0 = finished; else the engine's error code (TextToSpeech.ERROR_*) or STOPPED. */
+    private void done(String id, int code) {
         if (id == null) return;
-        if (!ok) failed.add(id);
+        if (code != 0 && !id.startsWith("say")) failed.put(id, code);
         CountDownLatch l = latches.remove(id);
         if (l != null) l.countDown();
-        if (id.startsWith("say") && id.endsWith("_end")) { JSObject o = new JSObject(); o.put("ok", ok); notifyListeners("ttsDone", o); }
+        if (!id.startsWith("say")) return;
+        /* reading aloud: report the end, or the first error so the screen can say why it was silent */
+        if (code != 0 && code != STOPPED) { JSObject o = new JSObject(); o.put("ok", false); o.put("code", code); notifyListeners("ttsDone", o); }
+        else if (id.endsWith("_end")) { JSObject o = new JSObject(); o.put("ok", code == 0); o.put("code", code); notifyListeners("ttsDone", o); }
     }
 
     /** Starts (or reuses) the speech engine, then runs ok on the main thread. */
@@ -111,7 +116,7 @@ public class SpeechPlugin extends Plugin {
                             for (Object[] p : run) ((Ready) p[0]).run(tts);
                         } else {
                             state = 0; tts = null;
-                            for (Object[] p : run) ((Fail) p[1]).run("no speech engine");
+                            for (Object[] p : run) ((Fail) p[1]).run("no speech engine (init " + st + ")");
                         }
                     }});
                 }
@@ -207,9 +212,11 @@ public class SpeechPlugin extends Plugin {
             if (err != null) { call.reject(err); return; }
             t.stop();
             List<String> cs = chunks(text, maxLen());
+            Bundle b = new Bundle();
+            b.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f);
             for (int i = 0; i < cs.size(); i++) {
                 String id = "say" + i + (i == cs.size() - 1 ? "_end" : "");
-                t.speak(cs.get(i), i == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), id);
+                if (t.speak(cs.get(i), i == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, b, id) != TextToSpeech.SUCCESS) { call.reject("engine refused the text"); return; }
             }
             call.resolve();
         }}, new Fail() { public void run(String w) { call.reject(w); } });
@@ -248,7 +255,8 @@ public class SpeechPlugin extends Plugin {
                         latches.put(id, l);
                         if (t.synthesizeToFile(cs.get(i), new Bundle(), f, id) != TextToSpeech.SUCCESS) throw new Exception("engine refused the text");
                         if (!l.await(180, TimeUnit.SECONDS)) throw new Exception("timeout");
-                        if (failed.remove(id)) throw new Exception(cancel ? "cancelled" : "engine error (is the voice installed?)");
+                        Integer bad = failed.remove(id);
+                        if (bad != null) throw new Exception(cancel || bad == STOPPED ? "cancelled" : "engine error " + bad);
                         if (!f.exists() || f.length() < 64) throw new Exception("empty audio");
                         parts.add(f);
                         JSObject o = new JSObject(); o.put("done", i + 1); o.put("total", cs.size());

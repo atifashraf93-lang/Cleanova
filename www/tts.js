@@ -90,12 +90,12 @@ window.CLifeInit19 = function (CL) {
   function loadInfo(force) {
     var p = P(); if (!p || !p.status) return Promise.resolve(null);
     if (ST.info && !force) return Promise.resolve(ST.info);
-    return p.status({ engine: cfg().engine || '' }).then(function (r) { ST.info = r; return r; }).catch(function () { ST.info = { urdu: 'no', voices: [], engines: [], err: true }; return ST.info; });
+    return p.status({ engine: cfg().engine || '' }).then(function (r) { ST.info = r; return r; }).catch(function (e) { ST.info = { urdu: 'no', voices: [], engines: [], err: String((e && (e.message || e.errorMessage)) || e || 'error') }; return ST.info; });
   }
   function listen(p) {
     if (ST.lis || !p.addListener) return; ST.lis = true;
     try {
-      p.addListener('ttsDone', function () { ST.speaking = false; paintPlay(); });
+      p.addListener('ttsDone', function (e) { ST.speaking = false; paintPlay(); if (e && e.ok === false && e.code !== -100) CL.toast.apply(null, codeText(e.code)); });
       p.addListener('ttsProgress', function (e) { prog(tt('آواز بن رہی ہے… ', 'Making audio… ') + e.done + ' / ' + e.total, e.done / e.total * (cfg().fmt === 'mp3' ? 70 : 100)); });
     } catch (e) { /* ignore */ }
   }
@@ -110,13 +110,13 @@ window.CLifeInit19 = function (CL) {
   V.tts = function () {
     CL.setTop(T('اردو آواز', 'Text to voice'));
     var c = cfg(), p = P(), text = lget('tts.text', '') || '';
-    var h = '<div class="card" style="margin-top:8px"><textarea id="tst" rows="7" dir="auto" placeholder="' + tt('یہاں اردو لکھیں یا چپکائیں…', 'Type or paste text here…') + '" style="width:100%;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:10px 12px;font-size:17px;line-height:1.9;resize:vertical">' + esc(text) + '</textarea>' +
-      '<div class="kv" style="border:0;padding-top:6px"><span class="mut" id="tsc" style="font-size:12.5px"></span><span><button class="chip" id="tspa">📋 ' + tt('چپکائیں', 'Paste') + '</button> <button class="chip" id="tscl">✕ ' + tt('صاف', 'Clear') + '</button></span></div>' +
+    var h = '<div class="card" style="margin-top:8px"><textarea id="tst" rows="7" dir="auto" placeholder="' + tt('یہاں اردو لکھیں یا چپکائیں…', 'Type or paste text here…') + '" style="width:100%;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:10px 12px;font-size:17px;line-height:1.9;resize:vertical;font-family:inherit">' + esc(text) + '</textarea>' +
+      '<div class="kv" style="border:0;padding-top:6px"><span class="mut" id="tsc" style="font-size:12.5px"></span><span><button class="chip" id="tspa">📋 ' + tt('چپکائیں', 'Paste') + '</button> <button class="chip" id="tsfi">📄 ' + tt('فائل', 'File') + '</button> <button class="chip" id="tscl">✕ ' + tt('صاف', 'Clear') + '</button><input type="file" id="tsfin" hidden accept=".txt,.text,.md,.srt,.csv,.htm,.html,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></span></div>' +
       '<div class="chips">' + LANGS.map(function (l) { return '<button class="chip' + (l[0] === c.lang ? ' on' : '') + '" data-tsl="' + l[0] + '">' + tt(l[1], l[2]) + '</button>'; }).join('') + '</div>' +
       '<div id="tsv"></div>' +
       '<div class="kv" style="border:0"><span>' + tt('رفتار', 'Speed') + ' <b id="tsrv" style="direction:ltr;display:inline-block">' + (+c.rate).toFixed(1) + '×</b></span><input id="tsr" type="range" min="0.5" max="2" step="0.1" value="' + c.rate + '" style="width:55%"></div>' +
       '<div class="kv" style="border:0"><span>' + tt('آواز کی پچ', 'Pitch') + ' <b id="tspv" style="direction:ltr;display:inline-block">' + (+c.pitch).toFixed(1) + '</b></span><input id="tsq" type="range" min="0.5" max="2" step="0.1" value="' + c.pitch + '" style="width:55%"></div>' +
-      '<button class="btn" id="tsl">▶ ' + tt('سنیں', 'Listen') + '</button></div>' +
+      '<button class="btn" id="tsl">▶ ' + tt('سنیں', 'Listen') + '</button><div class="mut" style="font-size:12px;margin-top:6px">🔊 ' + tt('آواز نہیں آ رہی؟ فون کا میڈیا والیوم (گانے والا) اونچا کریں۔', 'No sound? Turn up the phone\'s media volume.') + '</div></div>' +
       '<div class="card"><b>' + tt('آڈیو فائل بنائیں', 'Save as audio file') + '</b><div class="chips">' + FMT.map(function (f) { return '<button class="chip' + (f[0] === c.fmt ? ' on' : '') + '" data-tsf="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>' +
       '<div class="mut" style="font-size:12.5px" id="tsfh"></div>' +
       '<input id="tsn" dir="auto" value="' + esc('cleanova-voice-' + stamp()) + '" style="width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:0 12px;font-size:15px;margin-top:8px">' +
@@ -128,6 +128,18 @@ window.CLifeInit19 = function (CL) {
     var ta = $('#tst');
     function count() { var t = ta.value.trim(); $('#tsc').textContent = t.length + ' ' + tt('حروف', 'chars') + (t ? ' · ≈ ' + mmss(estMs(t, cfg().rate)) : ''); }
     ta.oninput = function () { lset('tts.text', ta.value.slice(0, 20000)); count(); }; count();
+    $('#tsfi').onclick = function () { $('#tsfin').value = ''; $('#tsfin').click(); };
+    $('#tsfin').onchange = function () {
+      var file = this.files && this.files[0]; if (!file) return;
+      if (file.size > 5 * 1024 * 1024) { CL.toast('فائل بہت بڑی ہے (5 MB تک)', 'File too large (up to 5 MB)'); return; }
+      readTextFile(file).then(function (txt) {
+        txt = String(txt || '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+        if (!txt) { CL.toast('اس فائل میں متن نہیں ملا', 'No text found in this file'); return; }
+        if (txt.length > 20000) { txt = txt.slice(0, 20000); CL.toast('پہلے 20,000 حروف لیے گئے', 'Took the first 20,000 characters'); }
+        ta.value = txt; ta.oninput(); var n = $('#tsn'); if (n) n.value = file.name.replace(/\.[^.]+$/, '').slice(0, 60) || n.value;
+        CL.toast('فائل کا متن آ گیا ✅', 'Text loaded from the file ✅');
+      }).catch(function (e) { CL.toast.apply(null, /pdf/.test(String(e && e.message)) ? ['PDF سے متن نہیں نکلتا۔ PDF سے متن کاپی کر کے یہاں چپکائیں۔', 'Cannot read text from PDF here. Copy the text and paste it.'] : ['فائل نہیں پڑھ سکا: ' + String(e && e.message || e).slice(0, 80), 'Could not read the file: ' + String(e && e.message || e).slice(0, 80)]); });
+    };
     $('#tscl').onclick = function () { ta.value = ''; lset('tts.text', ''); count(); ta.focus(); };
     $('#tspa').onclick = function () { try { navigator.clipboard.readText().then(function (t) { if (t) { ta.value = (ta.value ? ta.value + '\n' : '') + t; ta.oninput(); } }, function () { CL.toast('کلپ بورڈ نہیں پڑھ سکا، خود چپکائیں', 'Cannot read clipboard; paste by hand'); }); } catch (e) { CL.toast('کلپ بورڈ نہیں پڑھ سکا', 'Cannot read clipboard'); } };
     [].forEach.call(document.querySelectorAll('[data-tsl]'), function (b) { b.onclick = function () { var k = cfg(); k.lang = b.dataset.tsl; k.voice = ''; saveCfg(k); [].forEach.call(document.querySelectorAll('[data-tsl]'), function (x) { x.classList.toggle('on', x === b); }); paintVoices(); }; });
@@ -151,6 +163,8 @@ window.CLifeInit19 = function (CL) {
       h = '<p class="note">' + (window.speechSynthesis ? tt('یہاں صرف سن سکتے ہیں۔ آڈیو فائل انسٹال شدہ ایپ میں بنتی ہے۔', 'Here you can only listen. Audio files are made in the installed app.') : tt('یہ فیچر انسٹال شدہ ایپ میں چلتا ہے۔', 'This works in the installed app.')) + '</p>';
     } else if (!info) {
       h = '<div class="mut" style="font-size:13px;margin-top:6px">' + tt('آوازیں دیکھ رہے ہیں…', 'Checking voices…') + '</div>';
+    } else if (info.err) {
+      h = '<div class="card" style="margin:8px 0;border-color:#ef4444"><b>⚠️ ' + tt('آواز کا انجن شروع نہیں ہو سکا', 'The speech engine could not start') + '</b><p class="note" style="margin:6px 0">' + tt('فون میں Google Speech Services (Speech Recognition & Synthesis) انسٹال/اپڈیٹ کریں، پھر سیٹنگز میں اسے ڈیفالٹ انجن بنائیں اور اردو آواز ڈاؤن لوڈ کریں۔', 'Install or update Google Speech Services (Speech Recognition & Synthesis), make it the default engine in settings, and download the Urdu voice.') + '</p><div class="mut" style="font-size:11.5px;direction:ltr">' + esc(String(info.err).slice(0, 140)) + '</div><div class="chips"><button class="chip on" id="tsgp">⬇ Google Speech Services</button><button class="chip" id="tsst">⚙ ' + tt('آواز کی سیٹنگز', 'Speech settings') + '</button><button class="chip" id="tsre">↻ ' + tt('دوبارہ دیکھیں', 'Check again') + '</button></div></div>';
     } else {
       var lang = c.lang.split('-')[0], vs = (info.voices || []).filter(function (v) { return String(v.lang || '').split('-')[0] === lang; }).sort(function (a, b) { return (a.net - b.net) || (b.q - a.q); });
       if (lang === 'ur' && info.urdu !== 'yes') {
@@ -167,6 +181,7 @@ window.CLifeInit19 = function (CL) {
     var q = P();
     var a = $('#tsin'); if (a) a.onclick = function () { q.installVoice().catch(function () { CL.toast('نہیں کھل سکا', 'Could not open'); }); };
     var s = $('#tsst'); if (s) s.onclick = function () { q.settings().catch(function () { CL.toast('نہیں کھل سکا', 'Could not open'); }); };
+    var gp = $('#tsgp'); if (gp) gp.onclick = function () { var u = 'https://play.google.com/store/apps/details?id=com.google.android.tts'; if (CL.openUrl) CL.openUrl(u); else window.open(u, '_system'); };
     var r = $('#tsre'); if (r) r.onclick = function () { ST.info = null; paintVoices(); loadInfo(true).then(paintVoices); };
     var vsel = $('#tsvs'); if (vsel) vsel.onchange = function () { var k = cfg(); k.voice = vsel.value; saveCfg(k); };
     [].forEach.call(document.querySelectorAll('[data-tse]'), function (b) { b.onclick = function () { var k = cfg(); k.engine = b.dataset.tse; k.voice = ''; saveCfg(k); ST.info = null; paintVoices(); loadInfo(true).then(paintVoices); }; });
@@ -176,10 +191,62 @@ window.CLifeInit19 = function (CL) {
   function errText(e) {
     var m = String((e && (e.message || e.errorMessage)) || e || '');
     if (/missing-data|not-supported/.test(m)) return ['اس زبان کی آواز فون میں نہیں۔ اوپر سے انسٹال کریں۔', 'This language\'s voice is not installed. Install it above.'];
+    var ec = /engine error (-?\d+)/.exec(m); if (ec) return codeText(+ec[1]);
     if (/no speech engine/.test(m)) return ['فون میں آواز کا انجن نہیں۔ Google Speech Services انسٹال کریں۔', 'No speech engine. Install Google Speech Services.'];
     if (/cancelled/.test(m)) return ['منسوخ کر دیا', 'Cancelled'];
     if (/mp3 encoder missing/.test(m)) return ['MP3 دستیاب نہیں، M4A منتخب کریں', 'MP3 is not available; choose M4A'];
     return ['نہیں ہو سکا: ' + m.slice(0, 120), 'Failed: ' + m.slice(0, 120)];
+  }
+
+  /* the engine's own error codes (TextToSpeech.ERROR_*) in plain words */
+  function codeText(c) {
+    if (c === -9) return ['اردو آواز ابھی ڈاؤن لوڈ نہیں ہوئی۔ آواز کی سیٹنگز میں اردو (پاکستان) ڈاؤن لوڈ کریں یا ☁ والی آواز چنیں۔', 'The Urdu voice is not downloaded yet. Download Urdu (Pakistan) in speech settings, or pick a ☁ voice.'];
+    if (c === -6 || c === -7) return ['یہ آواز انٹرنیٹ مانگتی ہے۔ انٹرنیٹ چلائیں یا آف لائن آواز چنیں۔', 'This voice needs internet. Go online or pick an offline voice.'];
+    if (c === -5) return ['آواز چل نہیں سکی۔ فون کا میڈیا والیوم چیک کریں۔', 'Could not play the sound. Check the phone\'s media volume.'];
+    if (c === -4) return ['آواز کا انجن بند ہو گیا۔ دوبارہ کوشش کریں۔', 'The speech engine stopped. Try again.'];
+    return ['آواز نہیں بن سکی (کوڈ ' + c + ')۔ دوسری آواز یا انجن چن کر دیکھیں۔', 'No voice (code ' + c + '). Try another voice or engine.'];
+  }
+
+  /* text from a picked file: plain text (UTF-8, UTF-16 or old Urdu Windows-1256), HTML, or Word .docx */
+  function readTextFile(file) {
+    var name = (file.name || '').toLowerCase();
+    if (/\.pdf$/.test(name)) return Promise.reject(new Error('pdf'));
+    return file.arrayBuffer().then(function (buf) {
+      var u = new Uint8Array(buf);
+      if (/\.docx$/.test(name) || (u[0] === 0x50 && u[1] === 0x4B)) return docxText(u);
+      var txt;
+      if (u[0] === 0xFF && u[1] === 0xFE) txt = new TextDecoder('utf-16le').decode(u);
+      else if (u[0] === 0xFE && u[1] === 0xFF) txt = new TextDecoder('utf-16be').decode(u);
+      else { try { txt = new TextDecoder('utf-8', { fatal: true }).decode(u); } catch (e) { txt = new TextDecoder('windows-1256').decode(u); } }
+      txt = txt.replace(/^\uFEFF/, '');
+      if (/\.html?$/.test(name) || /^\s*<(!doctype|html)/i.test(txt)) { var d = new DOMParser().parseFromString(txt, 'text/html'); [].forEach.call(d.querySelectorAll('script,style'), function (x) { x.remove(); }); [].forEach.call(d.querySelectorAll('br,p,div,li,tr,h1,h2,h3,h4,h5,h6'), function (x) { x.after('\n'); }); txt = d.body ? d.body.textContent : txt; }
+      if (/\.srt$/.test(name)) txt = txt.replace(/^\d+\s*$/gm, '').replace(/^\d\d:\d\d:\d\d[,.]\d+\s*-->.*$/gm, '');
+      return txt;
+    });
+  }
+  /* Word .docx is a zip: find word/document.xml, unzip it with the browser's own inflater, keep the paragraphs */
+  function docxText(u) {
+    var dv = new DataView(u.buffer, u.byteOffset, u.byteLength), eocd = -1;
+    for (var i = u.length - 22; i >= Math.max(0, u.length - 65600); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) return Promise.reject(new Error('not a .docx file'));
+    var n = dv.getUint16(eocd + 10, true), p = dv.getUint32(eocd + 16, true), hit = null;
+    for (var k = 0; k < n && p + 46 <= u.length; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      var meth = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      var nm = new TextDecoder().decode(u.subarray(p + 46, p + 46 + nl));
+      if (nm === 'word/document.xml') { hit = { meth: meth, csize: csize, off: off }; break; }
+      p += 46 + nl + xl + cl;
+    }
+    if (!hit) return Promise.reject(new Error('not a Word document'));
+    var lh = hit.off, start = lh + 30 + dv.getUint16(lh + 26, true) + dv.getUint16(lh + 28, true), data = u.subarray(start, start + hit.csize), xmlP;
+    if (hit.meth === 0) xmlP = Promise.resolve(data);
+    else if (hit.meth === 8 && window.DecompressionStream) xmlP = new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    else return Promise.reject(new Error('cannot unzip on this phone; save as .txt'));
+    return xmlP.then(function (x) {
+      var xml = new TextDecoder().decode(x);
+      return xml.replace(/<w:tab\/>/g, ' ').replace(/<w:br[^>]*\/>/g, '\n').replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '')
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+    });
   }
 
   function speakOrStop() {
@@ -250,5 +317,5 @@ window.CLifeInit19 = function (CL) {
     wireFile(el);
     $('#tshc').onclick = function () { lset('tts.hist', []); paintHist(); };
   }
-  CL.ttsTest = { parseWav: parseWav, toMp3: toMp3, estMs: estMs };
+  CL.ttsTest = { readTextFile: readTextFile, docxText: docxText, parseWav: parseWav, toMp3: toMp3, estMs: estMs };
 };

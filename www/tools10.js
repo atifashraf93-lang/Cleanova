@@ -363,6 +363,8 @@ window.CLifeInit15 = function (CL) {
   }
   function okUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) { if (/^[a-z]+:/i.test(u)) return ''; u = 'https://' + u; } try { var x = new URL(u); return x.hostname.indexOf('.') > 0 ? x.href : ''; } catch (e) { return ''; } }
   function cleanNum(s) { return String(s || '').replace(/[^A-Za-z0-9]/g, ''); }
+  /* an amount as typed: 3,200 / Rs. 3200 / ۳۲۰۰ / 3200.50 -> number (0 when none) */
+  function amtNum(v) { if (typeof v === 'number') return isFinite(v) && v > 0 ? v : 0; var s = String(v || '').replace(/[۰-۹]/g, function (c) { return c.charCodeAt(0) - 1776; }).replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; }).replace(/rs\.?|pkr|روپے/gi, '').replace(/[,\s]/g, ''); var n = parseFloat(s); return isFinite(n) && n > 0 ? n : 0; }
   function uidb() { return U.uid ? U.uid() : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function cancelOld(ids) { ids = ids.filter(function (x) { return +x > 0; }); if (ids.length && U.cancelLN) U.cancelLN(ids); }
   /* the first bills tool saved a plain list (any bill type, due day of month, paid per month) */
@@ -379,9 +381,9 @@ window.CLifeInit15 = function (CL) {
     var day = Math.max(1, Math.min(28, +b.day || 10)), it = { id: b.id || uidb(), co: k || 'other', due: now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(day), rd: Math.max(1, day - (+b.rem >= 0 ? +b.rem : 2)) };
     if (b.title) it.name = String(b.title);
     if (!k) { it.ic = OTHER_IC[b.type] || '🧾'; it.num = String(b.ref || '').trim(); } else it.num = cleanNum(b.ref);
-    if (+b.amt) it.amt = +b.amt;
+    if (amtNum(b.amt)) it.amt = amtNum(b.amt);
     if (b.paid && b.paid[ym]) it.paid = true;
-    Object.keys(b.paid || {}).forEach(function (m) { var a = +(b.paid[m] && b.paid[m].amt) || 0; if (a > 0 && /^\d{4}-\d{2}$/.test(m)) hist.push({ id: it.id, co: it.co, m: m, a: a }); });
+    Object.keys(b.paid || {}).forEach(function (m) { var a = amtNum(b.paid[m] && b.paid[m].amt); if (a > 0 && /^\d{4}-\d{2}$/.test(m)) hist.push({ id: it.id, co: it.co, m: m, a: a }); });
     return it;
   }
   function migrate(a) {
@@ -414,7 +416,7 @@ window.CLifeInit15 = function (CL) {
     }
     if (d.legacy) { delete d.legacy; ch = true; }
     d.items = d.items.filter(function (b) { return b && typeof b === 'object'; });
-    d.items.forEach(function (b) { if (!b.id) { b.id = uidb(); ch = true; } if (!BC[b.co]) { b.name = b.name || String(b.co || ''); b.co = 'other'; ch = true; } b.amt = +b.amt || 0; });
+    d.items.forEach(function (b) { if (!b.id) { b.id = uidb(); ch = true; } if (!BC[b.co]) { b.name = b.name || String(b.co || ''); b.co = 'other'; ch = true; } b.amt = amtNum(b.amt); });
     if (rollover(d)) ch = true;
     if (ch) lset('bills', d);
     return d;
@@ -507,7 +509,7 @@ window.CLifeInit15 = function (CL) {
       if (oth && !name) { CL.toast('نام لکھیں', 'Enter a name'); return; }
       if (!oth && !n) { CL.toast('نمبر لکھیں', 'Enter the number'); return; }
       var rawU = $('#bu').value.trim(), url = okUrl(rawU); if (rawU && !url) { CL.toast('درست لنک لکھیں (https://…)', 'Enter a valid link (https://…)'); return; }
-      var amt = Math.max(0, parseFloat(String($('#ba').value).replace(/,/g, '')) || 0), due = okDate($('#bd').value), rdv = parseInt($('#brd').value, 10);
+      var amt = amtNum($('#ba').value), due = okDate($('#bd').value), rdv = parseInt($('#brd').value, 10);
       var old = i >= 0 ? d.items[i] : {}, it = Object.assign({}, old, { co: b.co, num: n, amt: amt, due: due, url: url, rd: rdv >= 1 && rdv <= 28 ? rdv : 0 });
       if (name) it.name = name; else delete it.name;
       if (!oth) delete it.ic; else it.ic = it.ic || '🧾';
@@ -578,7 +580,7 @@ window.CLifeInit15 = function (CL) {
     [].forEach.call(document.querySelectorAll('[data-bp]'), function (x) { x.onclick = function () {
       var b = byId(x.dataset.bp); if (!b) return;
       if (b.paid || b.amt) { markPaid(d, b, 0); return; }
-      CL.ask(tt('ادا کی گئی رقم (خالی چھوڑ سکتے ہیں)', 'Amount paid (optional)'), '', function (v) { markPaid(d, b, parseFloat(String(v || '').replace(/,/g, '')) || 0); });
+      CL.ask(tt('ادا کی گئی رقم (خالی چھوڑ سکتے ہیں)', 'Amount paid (optional)'), '', function (v) { markPaid(d, b, amtNum(v)); });
     }; });
     $('#bad').onclick = function () { editBill(null); }; $('#bim').onclick = importSheet;
     var est = function () {
