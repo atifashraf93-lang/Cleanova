@@ -22,7 +22,7 @@
     lang: store('lang') || 'both',            /* en | ur | both (Urdu with English caption) */
     theme: store('theme') || 'dark',
     accent: store('accent') || 'teal',
-    look: store('look') || 'new',
+    look: store('design') || 'aurora',
     similar: store('similar') !== false,
     quality: store('quality') !== false,
     keep: store('keep') || 'camera',
@@ -39,13 +39,13 @@
   function applyLook() {
     var h = document.documentElement;
     var th = PREF.theme === 'auto' ? ((window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark') : PREF.theme;
-    h.setAttribute('data-theme', th); h.setAttribute('data-accent', PREF.accent); h.setAttribute('data-look', PREF.look === 'classic' ? 'classic' : 'new');
+    h.setAttribute('data-theme', th); h.setAttribute('data-accent', PREF.accent); h.setAttribute('data-look', PREF.look === 'classic' ? 'classic' : 'new'); if (PREF.look === 'aurora') h.setAttribute('data-aurora', ''); else h.removeAttribute('data-aurora');
     h.setAttribute('dir', PREF.lang === 'en' ? 'ltr' : 'rtl');
     h.setAttribute('lang', PREF.lang === 'en' ? 'en' : 'ur');
     document.body.className = PREF.lang === 'en' ? 'en' : '';
-    var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', th === 'light' ? (PREF.look === 'classic' ? '#eef3f8' : '#f3f6fb') : (PREF.look === 'classic' ? '#080e1a' : '#060a13'));
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', PREF.look === 'aurora' ? (th === 'light' ? '#f5f3ff' : '#0a0718') : th === 'light' ? (PREF.look === 'classic' ? '#eef3f8' : '#f3f6fb') : (PREF.look === 'classic' ? '#080e1a' : '#060a13'));
   }
-  function setPref(k, v) { PREF[k] = v; store(k, v); }
+  function setPref(k, v) { PREF[k] = v; store(k === 'look' ? 'design' : k, v); }
   var toastT = 0;
   function toast(ur, en) { var t = $('#toast'); t.innerHTML = T(ur, en); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3200); }
   function fmt(b) {
@@ -671,7 +671,7 @@
     var h = '<div class="card"><div class="row"><div class="t"><b>' + tt('زبان', 'Language') + '</b></div></div>' + chipRow('lang', [['en', 'English', 'English'], ['ur', 'اردو', 'اردو'], ['both', 'اردو + English', 'اردو + English']]) +
       '<div class="row" style="margin-top:6px"><div class="t"><b>' + tt('تھیم', 'Theme') + '</b></div></div>' + chipRow('theme', [['dark', 'ڈارک', 'Dark'], ['light', 'لائٹ', 'Light'], ['auto', 'خودکار', 'Auto']]) +
       '<div class="row" style="margin-top:6px"><div class="t"><b>' + tt('رنگ', 'Accent colour') + '</b></div></div>' + chipRow('accent', [['teal', 'فیروزی', 'Teal'], ['blue', 'نیلا', 'Blue'], ['violet', 'جامنی', 'Violet'], ['rose', 'گلابی', 'Rose'], ['amber', 'نارنجی', 'Amber'], ['green', 'سبز', 'Green']]) +
-      '<div class="row" style="margin-top:6px"><div class="t"><b>' + tt('ڈیزائن', 'Design') + '</b></div></div>' + chipRow('look', [['new', 'نیا ✨', 'New ✨'], ['classic', 'پرانا', 'Classic']]) + '</div>' +
+      '<div class="row" style="margin-top:6px"><div class="t"><b>' + tt('ڈیزائن', 'Design') + '</b></div></div>' + chipRow('look', [['aurora', 'اورورا 🌌', 'Aurora 🌌'], ['new', 'سادہ', 'Smooth'], ['classic', 'پرانا', 'Classic']]) + '</div>' +
       '<div class="card">' + swRow('similar', 'ملتی جلتی تصاویر', 'Find similar photos', ['اسکین سست مگر زیادہ نتائج', 'Slower scan, more results']) + swRow('quality', 'دھندلی تصاویر جانچیں', 'Check blurry photos', ['اسکین میں کچھ زیادہ وقت لگے گا', 'Adds some time to the scan']) + '</div>' +
       '<div class="card"><div class="row"><div class="t"><b>' + tt('ڈپلیکیٹ میں کون سی کاپی رکھیں', 'Which copy to keep') + '</b></div></div>' + chipRow('keep', [['camera', 'کیمرہ اصل', 'Camera original'], ['oldest', 'سب سے پرانی', 'Oldest'], ['newest', 'سب سے نئی', 'Newest'], ['largest', 'سب سے بڑی', 'Largest']]) + '</div>' +
       '<div class="card"><button class="cat" id="protbtn" style="padding:6px 0"><span class="t"><b>' + tt('محفوظ فولڈرز', 'Protected folders') + '</b><small class="e" style="display:block">' + tt('کبھی اسکین نہیں ہوں گے · ' + PREF.protect.length, 'Never scanned · ' + PREF.protect.length) + '</small></span><span class="pill a">' + tt('بدلیں', 'Edit') + '</span></button></div>' +

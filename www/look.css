@@ -98,7 +98,7 @@
 :root[data-look="new"] .btn.red { background:linear-gradient(135deg,#f2766a,#e5484d); color:#fff; }
 :root[data-look="new"] .sbtn { border-radius:14px; background:var(--soft); transition:transform .14s; }
 :root[data-look="new"] .sbtn:active { transform:scale(.96); }
-:root[data-look="new"] .sbtn.p { box-shadow:0 6px 18px color-mix(in srgb, var(--acc) 30%, transparent); }
+:root[data-look="new"] .sbtn.p { background:linear-gradient(135deg,var(--acc),var(--acc2)); color:var(--accfg); box-shadow:0 6px 18px color-mix(in srgb, var(--acc) 30%, transparent); }
 
 /* ---------- chips, pills, switches ---------- */
 :root[data-look="new"] .chip {
@@ -167,4 +167,5 @@
 :root[data-look="new"] .lchip { background:var(--soft); }
 :root[data-look="new"] .th { border-radius:14px; }
 :root[data-look="new"] .tabs button { border-radius:15px; background:var(--soft); }
+:root[data-look="new"] .tabs button.on { background:linear-gradient(135deg,var(--acc),var(--acc2)); color:var(--accfg); }
 :root[data-look="new"] .spin { border-color:var(--soft); border-top-color:var(--acc); }
