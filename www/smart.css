@@ -1,0 +1,97 @@
+/* Cleanova "Smart" look (default from build 61): sober, professional, flat.
+   Neutral greys, one calm accent, thin borders, no glow and no bright gradients.
+   Builds on look.css (data-look="new"); Settings > Design can still pick Aurora, Smooth or Classic. */
+
+/* ---------- palette ---------- */
+:root[data-smart] {
+  --bg:#111214; --bg2:#16171a; --card:#191a1d; --card2:#1e2023; --line:rgba(255,255,255,.075);
+  --text:#ebecee; --mut:#8b9099; --soft:rgba(255,255,255,.045); --nav:#151619; --glow:#191a1d;
+  --acc:#5aa897; --acc2:#5aa897; --accfg:#0d1412; --red:#d77b72;
+  --shadow:none; --shadow2:none; --r:16px;
+  /* muted versions of the app's colour set */
+  --c1:94,168,151; --c2:196,132,138; --c3:116,152,190; --c4:194,166,112; --c5:152,142,190; --c6:124,172,134;
+}
+:root[data-smart][data-theme="light"] {
+  --bg:#f5f5f3; --bg2:#ffffff; --card:#ffffff; --card2:#fafaf9; --line:rgba(17,24,39,.09);
+  --text:#17191c; --mut:#6b7079; --soft:rgba(17,24,39,.04); --nav:#ffffff; --glow:#ffffff;
+  --acc:#24735f; --acc2:#24735f; --accfg:#ffffff; --red:#b4483e;
+  --c1:40,120,104; --c2:166,84,92; --c3:60,104,150; --c4:146,112,50; --c5:100,90,148; --c6:68,122,80;
+}
+
+/* ---------- canvas: plain, no glow ---------- */
+:root[data-smart] #app { background:var(--bg); }
+:root[data-smart] #body > * { animation-duration:.2s; }
+
+/* ---------- top bar ---------- */
+:root[data-smart] .top { border-bottom:1px solid var(--line); padding-bottom:10px; }
+:root[data-smart] .top h1 { font-size:19px; font-weight:700; letter-spacing:-.2px; color:var(--text); }
+:root[data-smart] .top h1 span { color:var(--acc); }
+:root[data-smart] .logo { width:34px; height:34px; border-radius:10px; background:var(--acc); box-shadow:none; }
+:root[data-smart] .iconbtn, :root[data-smart] .gearb, :root[data-smart] .lang { background:transparent; border:1px solid var(--line); box-shadow:none; }
+:root[data-smart] .lang button.on { background:var(--text); color:var(--bg); box-shadow:none; }
+:root[data-smart] .lgreet h2 { font-size:22px; font-weight:700; letter-spacing:-.3px; }
+:root[data-smart] .lgreet p { color:var(--mut); }
+
+/* ---------- flat surfaces ---------- */
+:root[data-smart] .card, :root[data-smart] .grp, :root[data-smart] .tool, :root[data-smart] .bc,
+:root[data-smart] .smt, :root[data-smart] .mt, :root[data-smart] .rm, :root[data-smart] .hero,
+:root[data-smart] .lhero, :root[data-smart] .lhero.dh, :root[data-smart] .smbill, :root[data-smart] .srch {
+  background:var(--card) !important; border:1px solid var(--line) !important; box-shadow:none !important;
+  -webkit-backdrop-filter:none; backdrop-filter:none; border-radius:var(--r);
+}
+:root[data-smart][data-theme="light"] .card, :root[data-smart][data-theme="light"] .tool, :root[data-smart][data-theme="light"] .bc,
+:root[data-smart][data-theme="light"] .smt, :root[data-smart][data-theme="light"] .mt, :root[data-smart][data-theme="light"] .lhero,
+:root[data-smart][data-theme="light"] .smbill, :root[data-smart][data-theme="light"] .hero {
+  box-shadow:0 1px 2px rgba(17,24,39,.04) !important;
+}
+:root[data-smart] .lhero { border-radius:18px; }
+:root[data-smart] .lchip { background:var(--soft); border:0; border-radius:12px; }
+:root[data-smart] .lchip .l { color:var(--mut) !important; }
+:root[data-smart] .pbar, :root[data-smart] .bar, :root[data-smart] .mbar { background:var(--soft); height:4px; }
+:root[data-smart] .pbar i, :root[data-smart] .bar i, :root[data-smart] .mbar i { background:var(--acc) !important; }
+
+/* bills card: plain card with a clear amount */
+:root[data-smart] .smbill { color:var(--text) !important; }
+:root[data-smart] .smbill .smbt { color:var(--text); }
+:root[data-smart] .smbill .smbt small, :root[data-smart] .smbill .smbg { color:var(--mut); opacity:1; }
+:root[data-smart] .smbill .smbr { background:var(--soft); color:var(--text); }
+
+/* section labels */
+:root[data-smart] .sec { font-size:12px; font-weight:700; letter-spacing:.4px; color:var(--mut); margin:22px 4px 8px; }
+:root[data-smart] .sec::before { display:none; }
+
+/* ---------- icons: quiet tinted squares ---------- */
+:root[data-smart] .smi, :root[data-smart] .bc .ib, :root[data-smart] .mt .dd, :root[data-smart] .tool .ic {
+  box-shadow:none !important; border-radius:12px;
+}
+:root[data-smart] .smt { min-height:88px; border-radius:14px; }
+:root[data-smart] .smi { width:40px; height:40px; background:var(--soft) !important; }
+:root[data-smart] .smc { background:var(--soft); color:var(--mut); }
+:root[data-smart] .tool .ic { background:var(--soft) !important; color:var(--acc) !important; }
+:root[data-smart] .tool .sz { background:var(--soft); color:var(--mut); }
+
+/* ---------- buttons, chips, switches: one solid accent ---------- */
+:root[data-smart] .btn { min-height:50px; border-radius:12px; background:var(--acc); color:var(--accfg); box-shadow:none; font-weight:700; }
+:root[data-smart] .btn.o { background:transparent; color:var(--text); border:1px solid var(--line); }
+:root[data-smart] .btn.red { background:var(--red); color:#fff; }
+:root[data-smart] .sbtn { border-radius:10px; background:var(--soft); box-shadow:none; }
+:root[data-smart] .sbtn.p { background:var(--acc); color:var(--accfg); box-shadow:none; }
+:root[data-smart] .chip { background:transparent; border:1px solid var(--line); font-weight:600; }
+:root[data-smart] .chip.on { background:var(--text); color:var(--bg); border-color:var(--text); box-shadow:none; }
+:root[data-smart] .sw[aria-pressed="true"] { background:var(--acc); }
+:root[data-smart] .tabs button.on { background:var(--text); color:var(--bg); }
+:root[data-smart] input:focus, :root[data-smart] textarea:focus, :root[data-smart] select:focus { box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 20%, transparent); }
+
+/* ---------- bottom menu: flat bar, accent line on the active item ---------- */
+:root[data-smart] #nav {
+  margin:0; padding:4px 6px max(6px, env(safe-area-inset-bottom, 0px)); border-radius:0;
+  background:var(--nav); border:0; border-top:1px solid var(--line); box-shadow:none;
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+:root[data-smart] #nav button { position:relative; border-radius:10px; color:var(--mut); background:transparent; }
+:root[data-smart] #nav button.on { background:transparent; color:var(--acc); box-shadow:none; font-weight:700; }
+:root[data-smart] #nav button.on::before { content:''; position:absolute; top:-5px; left:30%; right:30%; height:2px; border-radius:2px; background:var(--acc); }
+
+/* ---------- sheet, toast ---------- */
+:root[data-smart] #modal .sheet { background:var(--bg2); border-radius:18px 18px 0 0; box-shadow:none; }
+:root[data-smart] #toast { background:#1d1f22; border:1px solid rgba(255,255,255,.08); border-radius:12px; }
