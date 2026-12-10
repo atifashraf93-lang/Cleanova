@@ -463,7 +463,8 @@ public class TravelPlugin extends Plugin {
         String name = f.getName().replace(".csv", "");
         List<Pt> pts = read(f, null);
         double walk = 0, veh = 0;
-        long moving = 0;
+        long moving = 0, vehSec = 0, walkSec = 0;
+        float maxSp = 0f;
         float[] res = new float[1];
         for (int i = 1; i < pts.size(); i++) {
             Pt a = pts.get(i - 1), b = pts.get(i);
@@ -474,7 +475,14 @@ public class TravelPlugin extends Plugin {
             /* indoors the fix wanders by tens of metres: a jump smaller than the combined accuracy, or one the GPS itself reports as standing still, is noise */
             if (res[0] < 0.5f * (a.acc + b.acc)) continue;
             if (a.sp < 0.6f && b.sp < 0.6f && res[0] < 150f) continue;
-            if (v < WALK_MAX) walk += res[0]; else veh += res[0];
+            if (v < WALK_MAX) { walk += res[0]; if (dt <= 900) walkSec += dt; }
+            else {
+                veh += res[0];
+                if (dt <= 900) vehSec += dt;
+                /* top speed: the GPS's own speed on an accurate fix, or the speed between two close fixes */
+                if (b.acc > 0 && b.acc <= 30f && b.sp < 70f && b.sp > maxSp) maxSp = b.sp;
+                if (dt <= 30 && v > maxSp) maxSp = v;
+            }
             if (dt <= 900) moving += dt;
         }
         /* walking cannot be longer than the steps counted (about 1.1 m a step at most); only when the step sensor has data for the day */
@@ -488,6 +496,9 @@ public class TravelPlugin extends Plugin {
         o.put("walk", walk);
         o.put("vehicle", veh);
         o.put("movingSec", moving);
+        o.put("vehSec", vehSec);
+        o.put("walkSec", walkSec);
+        o.put("maxSp", maxSp);
         o.put("points", pts.size());
         o.put("steps", sp().getFloat("steps_" + name, 0f));
         if (!pts.isEmpty()) { o.put("first", pts.get(0).t); o.put("last", pts.get(pts.size() - 1).t); }

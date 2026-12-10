@@ -116,6 +116,7 @@ window.CLifeInit15 = function (CL) {
       '<div class="kv"><span>' + tt('زیادہ سے زیادہ', 'Top speed') + '</span><b id="spmx">0</b></div><div class="kv"><span>' + tt('چلتے وقت اوسط', 'Average while moving') + '</span><b id="spav">0</b></div><div class="kv"><span>' + tt('فاصلہ', 'Distance') + '</span><b id="spd">0 km</b></div><div class="kv"><span>' + tt('وقت', 'Time') + '</span><b id="spt">0:00</b></div><div class="kv"><span>GPS</span><b id="spa">…</b></div></div>' +
       '<div class="card"><b>' + tt('رفتار کی حد (بیپ)', 'Speed limit (beep)') + '</b>' + chipsRow([[0, tt('بند', 'Off')], [40, '40'], [60, '60'], [80, '80'], [100, '100'], [120, '120']], lim, 'sl') +
       '<div class="chips"><button class="chip" id="spun">' + tt('یونٹ: ', 'Unit: ') + '<span id="spunt"></span></button><button class="chip" id="sphud">🪞 HUD</button><button class="chip" id="sprs">↺ ' + tt('ری سیٹ', 'Reset') + '</button></div></div>' +
+      '<div class="card" style="padding:0"><button class="cat" id="sprec" style="border:0"><span>📊 <b>' + tt('رفتار کا روزانہ ریکارڈ', 'Daily speed record') + '</b><small class="e" style="display:block" id="sprecs">' + ((CL.spdTodayText && CL.spdTodayText()) || tt('آج کی اوسط اور تیز ترین رفتار', "Today's average and top speed")) + '</small></span><span>›</span></button></div>' +
       '<div class="card" id="spo"></div>' +
       '<div class="card center" id="sptrip"><button class="btn o" id="sptr">🧭 ' + tt('سفر کا ریکارڈ کھولیں (راستہ بھی محفوظ ہو)', 'Open Travel Log (also saves the route)') + '</button></div>' +
       note('⚠️ ' + tt('گاڑی چلاتے وقت اسکرین نہ دیکھیں۔ فون ہولڈر میں لگائیں اور بیپ پر بھروسہ کریں۔ GPS کی رفتار سرنگ یا عمارت کے اندر درست نہیں ہوتی۔', 'Do not look at the screen while driving. Use a phone holder and rely on the beep. GPS speed is unreliable in tunnels or indoors.')) + '</div>' + CL.footer();
@@ -138,7 +139,8 @@ window.CLifeInit15 = function (CL) {
       if (acc > 60) v = 0;
       if (v < 0.6) v = 0;
       if (!t0) t0 = Date.now();
-      if (prev && acc <= 40) { var dd = haversine(prev.la, prev.lo, c.latitude, c.longitude), dts = (now - prev.t) / 1000; if (dts > 0 && dd / dts < 90 && dd > 2) { dist += dd; moveT += dts; } }
+      if (prev && acc <= 40) { var dd = haversine(prev.la, prev.lo, c.latitude, c.longitude), dts = (now - prev.t) / 1000; if (dts > 0 && dd / dts < 90 && dd > 2) { dist += dd; moveT += dts; if (CL.spdLog) CL.spdLog(dd, dts, 0); } }
+      if (CL.spdLog && acc <= 30) CL.spdLog(0, 0, v);
       prev = { la: c.latitude, lo: c.longitude, t: now };
       sp = v; if (v > mx && v < 90) mx = v;
       hist.push(cv(v)); if (hist.length > 90) hist.shift();
@@ -156,6 +158,7 @@ window.CLifeInit15 = function (CL) {
     $('#sphud').onclick = function () { hud = !hud; $('#spbox').style.transform = hud ? 'scaleX(-1)' : ''; $('#sphud').classList.toggle('on', hud); };
     $('#sprs').onclick = function () { mx = 0; dist = 0; moveT = 0; t0 = Date.now(); hist = []; paint(); };
     $('#sptr').onclick = function () { S.tr = null; CL.go('trips'); };
+    $('#sprec').onclick = function () { CL.go('spdrec'); };
     if (CL.speedOutPaint) CL.speedOutPaint();
     paint();
   };

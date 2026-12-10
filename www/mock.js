@@ -122,7 +122,7 @@
     T.autoStatus = function () { return Promise.resolve({ on: on, loc: true, bg: location.search.indexOf('nobg') < 0, activity: true, stepsToday: 5234, fixT: Date.now() - 180000, fixProv: 'gps', fixAcc: 9, motion: 'yes', batteryOk: location.search.indexOf('batt') < 0, gpsEnabled: true, err: '' }); };
     T.autoSet = function (o) { on = o.on; return Promise.resolve(); };
     T.permRequest = function () { return T.autoStatus(); };
-    T.dayList = function () { var out = []; for (var i = 0; i < 6; i++) out.push({ date: k(i), distance: 12000 + i * 3100, walk: 1800 + i * 200, vehicle: 10200 + i * 2900, movingSec: 3600 + i * 400, points: 220, steps: 4800 + i * 900 }); return Promise.resolve({ days: out }); };
+    T.dayList = function () { var out = []; for (var i = 0; i < 6; i++) out.push({ date: k(i), distance: 12000 + i * 3100, walk: 1800 + i * 200, vehicle: 10200 + i * 2900, movingSec: 3600 + i * 400, vehSec: 1500 + i * 120, walkSec: 1500, maxSp: 19 + i * 1.3, points: 220, steps: 4800 + i * 900 }); return Promise.resolve({ days: out }); };
     T.dayDetail = function (o) { return Promise.resolve({ date: o.date, distance: 15300, walk: 2100, vehicle: 13200, steps: 5234, movingSec: 4300, points: 220, route: karachi(), stops: [{ t0: t0 - 3600000 * 2, t1: t0 - 60000, lat: 24.9215, lon: 67.0903 }, { t0: t0 + 75 * 60000, t1: t0 + 6 * 3600000, lat: 24.8150, lon: 67.0270 }], journeys: [{ t0: t0, t1: t0 + 70 * 60000, fromLat: 24.9215, fromLon: 67.0903, toLat: 24.8150, toLon: 67.0270, walk: 2100, vehicle: 13200 }] }); };
     T.dayDelete = function () { return Promise.resolve(); };
     T.openUrl = function (o) { window.__opened = o.url; return Promise.resolve(); };

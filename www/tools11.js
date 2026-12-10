@@ -58,12 +58,15 @@ window.CLifeInit16 = function (CL) {
       '<div style="font:700 15px system-ui"><span id="spda">–</span><small style="display:block;font:11px system-ui;opacity:.6;font-weight:400">' + tt('اوسط', 'Average') + '</small></div>' +
       '<div style="font:700 15px system-ui"><span id="spdm">0</span><small style="display:block;font:11px system-ui;opacity:.6;font-weight:400">' + tt('زیادہ سے زیادہ', 'Top') + '</small></div></div>' +
       '<button id="spdo" style="margin-top:10px;border:0;border-radius:14px;padding:8px 14px;background:#1f6f5a;color:#fff;font-size:13px">' + tt('📲 باہر دکھائیں', '📲 Show outside the app') + '</button> ' +
+      '<button id="spdrec" style="margin-top:10px;border:0;border-radius:14px;padding:8px 14px;background:#2a3d63;color:#e8eef9;font-size:13px">' + tt('📊 آج کا ریکارڈ', "📊 Today's record") + '</button> ' +
       '<button id="spdend" style="margin-top:10px;border:0;border-radius:14px;padding:8px 18px;background:#2a3d63;color:#e8eef9;font-size:13px">' + tt('ختم کریں', 'Done') + '</button>' +
       '<div style="font-size:10.5px;opacity:.55;margin-top:8px">' + tt('گاڑی چلاتے وقت اسکرین نہ دیکھیں۔ حد آپ کی اپنی مقرر کردہ ہے، سڑک کی سرکاری حد نہیں۔', 'Do not look at the screen while driving. The limit is the one you set, not the road\'s official limit.') + '</div></div>';
   }
   function hintText() {
     if (G.err === 'denied') return tt('لوکیشن کی اجازت دیں', 'Allow location');
     if (!lget('spd.ok', false) && !G.fix) return tt('چالو کرنے کے لیے ٹیپ کریں', 'Tap to turn on');
+    var td = CL.spdTodayText ? CL.spdTodayText() : '';
+    if (td) return td;
     return G.fix ? tt('گاڑی چلتے ہی خود بڑا ہو جائے گا', 'Grows by itself when you start moving') : tt('GPS ڈھونڈ رہا ہے…', 'Finding GPS…');
   }
 
@@ -95,6 +98,7 @@ window.CLifeInit16 = function (CL) {
     if (x) x.onclick = function (ev) { ev.stopPropagation(); lset('spd.auto', false); stop(); mount(); CL.toast('رفتار کارڈ بند۔ دوبارہ چالو کرنے کے لیے اس جگہ ٹیپ کریں', 'Speed card off. Tap here to turn it on again'); };
     if (e) e.onclick = function () { G.big = false; reset(); mount(); };
     var o = el('spdo'); if (o) o.onclick = function () { CL.speedOut(true); };
+    var rc = el('spdrec'); if (rc) rc.onclick = function () { CL.go('spdrec'); };
     if (l) l.onclick = function () { var L = lim(), i = LIMS.indexOf(L); lset('splim', LIMS[(i + 1) % LIMS.length]); l.textContent = lim() ? tt('حد: ', 'Limit: ') + lim() + ' ✎' : tt('حد لگائیں ✎', 'Set limit ✎'); };
     if (c && !G.big) c.onclick = function (ev) { if (ev.target.closest('#spdx')) return; if (!G.w) { lset('spd.auto', true); start(true); } else CL.go('speed'); };
   }
@@ -106,7 +110,8 @@ window.CLifeInit16 = function (CL) {
     if (acc > 60) v = 0;
     if (v < 0.6) v = 0;
     G.fix = now;
-    if (G.big && G.prev && acc <= 40) { var dd = haversine(G.prev.la, G.prev.lo, c.latitude, c.longitude), dts = (now - G.prev.t) / 1000; if (dts > 0 && dd / dts < 90 && dd > 2) { G.dist += dd; G.moveT += dts; } }
+    if (G.prev && acc <= 40) { var dd = haversine(G.prev.la, G.prev.lo, c.latitude, c.longitude), dts = (now - G.prev.t) / 1000; if (dts > 0 && dd / dts < 90 && dd > 2) { if (G.big) { G.dist += dd; G.moveT += dts; } if (CL.spdLog) CL.spdLog(dd, dts, 0); } }
+    if (CL.spdLog && acc <= 30) CL.spdLog(0, 0, v);
     G.prev = { la: c.latitude, lo: c.longitude, t: now };
     G.sp = v; if (G.big && v > G.mx && v < 90) G.mx = v;
     var kmh = v * 3.6;

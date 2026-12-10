@@ -779,8 +779,9 @@
     var today = days.filter(function (x) { return x.date === todayK; })[0], wk = 0, wkW = 0, wkS = 0, mo = 0, moS = 0, nowD = new Date(), weekAgo = Date.now() - 7 * 86400000;
     days.forEach(function (x) { var d = keyDate(x.date); if (d.getTime() >= weekAgo) { wk += x.distance; wkW += x.walk; wkS += x.steps; } if (d.getMonth() === nowD.getMonth() && d.getFullYear() === nowD.getFullYear()) { mo += x.distance; moS += x.steps; } });
     var td = today || { distance: 0, walk: 0, vehicle: 0, steps: au.stepsToday || 0, movingSec: 0 };
-    h += '<div class="hero" style="display:block"><div class="k">' + T('آج', 'Today') + '</div><div class="big">' + km(td.distance) + '</div><div class="k" dir="ltr" style="font-size:13.5px;margin-top:6px;text-align:start">🚶 ' + km(td.walk) + ' · 🚗 ' + km(td.vehicle) + ' · 👣 ' + Math.round(td.steps || au.stepsToday || 0).toLocaleString('en') + ' · ⏱ ' + dur(td.movingSec * 1000) + '</div>' + (today ? '<button class="btn" id="dyToday">' + T('نقشے پر آج کا راستہ', "Today's route on map") + '</button>' : '') + '</div>';
+    h += '<div class="hero" style="display:block"><div class="k">' + T('آج', 'Today') + '</div><div class="big">' + km(td.distance) + '</div><div class="k" dir="ltr" style="font-size:13.5px;margin-top:6px;text-align:start">🚶 ' + km(td.walk) + ' · 🚗 ' + km(td.vehicle) + ' · 👣 ' + Math.round(td.steps || au.stepsToday || 0).toLocaleString('en') + ' · ⏱ ' + dur(td.movingSec * 1000) + (td.vehSec >= 60 && td.vehicle > 0 ? ' · ⚡ ' + Math.round(td.vehicle / td.vehSec * 3.6) + ' km/h ' + tt('اوسط', 'avg') : '') + '</div>' + (today ? '<button class="btn" id="dyToday">' + T('نقشے پر آج کا راستہ', "Today's route on map") + '</button>' : '') + '</div>';
     h += '<div class="card"><div class="kv"><span>' + tt('پچھلے 7 دن کل', 'Last 7 days') + '</span><b>' + km(wk) + '</b></div><div class="kv"><span>🚶 ' + tt('پیدل (7 دن)', 'On foot (7 days)') + '</span><b>' + km(wkW) + ' · ' + Math.round(wkS).toLocaleString('en') + ' 👣</b></div><div class="kv"><span>' + tt('اس مہینے کل', 'This month') + '</span><b>' + km(mo) + ' · ' + Math.round(moS).toLocaleString('en') + ' 👣</b></div></div>';
+    h += '<button class="cat" id="dySpd"><span>📊 <b>' + tt('رفتار کا روزانہ ریکارڈ', 'Daily speed record') + '</b></span><span>›</span></button>';
     h += '<div class="sec">' + tt('دن بہ دن', 'DAY BY DAY') + '</div>';
     if (!days.length) h += '<div class="card mut center">' + tt('ابھی کوئی ریکارڈ نہیں۔ ریکارڈ شروع کریں اور چند منٹ چلیں پھریں۔', 'No records yet. Start recording and move around for a few minutes.') + '</div>';
     days.forEach(function (x) { h += '<button class="cat" data-day="' + x.date + '"><span><b>' + dayLabel(x.date) + '</b><small class="e" dir="ltr" style="display:block;text-align:start">🚶 ' + km(x.walk) + ' · 🚗 ' + km(x.vehicle) + ' · 👣 ' + Math.round(x.steps).toLocaleString('en') + '</small></span><span style="direction:ltr;font-family:system-ui,sans-serif">' + km(x.distance) + '</span></button>'; });
@@ -798,6 +799,7 @@
     var ac = $('#dyAct'); if (ac) ac.onclick = function () { TP.permRequest({ which: 'activity' }).then(function () { vDays(); }); };
     var tb = $('#dyToday'); if (tb) tb.onclick = function () { S.day = { date: todayK }; go('day'); };
     var tr = $('#dyTrips'); if (tr) tr.onclick = function () { S.tr = null; go('trips'); };
+    var ds = $('#dySpd'); if (ds) ds.onclick = function () { go('spdrec'); };
     [].forEach.call(document.querySelectorAll('[data-day]'), function (b) { b.onclick = function () { S.day = { date: b.dataset.day }; go('day'); }; });
   }
   var mapObj = null;
