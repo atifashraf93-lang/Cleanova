@@ -340,7 +340,7 @@ window.CLifeInit15 = function (CL) {
   /* company: [name, icon, bill page, Urdu name, kind, reference length on that page (0 = any)] */
   var PITC = function (k, n) { return [n, '⚡', 'https://bill.pitc.com.pk/' + k + 'bill', n, 'elec', 14]; };
   var BC = {
-    ke: ['K-Electric', '⚡', 'https://www.ke.com.pk/', 'کے الیکٹرک', 'elec', 0],
+    ke: ['K-Electric', '⚡', 'https://keservices.ke.com.pk:24555/ReBrand/DuplicateBill.aspx', 'کے الیکٹرک', 'elec', 13],
     lesco: PITC('lesco', 'LESCO'), iesco: PITC('iesco', 'IESCO'), fesco: PITC('fesco', 'FESCO'), mepco: PITC('mepco', 'MEPCO'), gepco: PITC('gepco', 'GEPCO'),
     pesco: PITC('pesco', 'PESCO'), hesco: PITC('hesco', 'HESCO'), sepco: PITC('sepco', 'SEPCO'), qesco: PITC('qesco', 'QESCO'), tesco: PITC('tesco', 'TESCO'),
     pitc: ['PITC / WAPDA', '⚡', 'https://bill.pitc.com.pk/', 'واپڈا', 'elec', 14],
@@ -479,11 +479,47 @@ window.CLifeInit15 = function (CL) {
     var ok = function () { CL.toast('نمبر کاپی ہو گیا: ' + v, 'Number copied: ' + v); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(v).then(ok, function () { /* the page fills the box anyway */ }); return; } } catch (e) { /* ignore */ }
   }
+  /* ---- reads a bill page the person opened (amount payable and due date), so the status updates itself ---- */
+  var MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+  function pDate(t) {
+    var m = /(\d{1,2})[\s\-\/.]+([A-Za-z]{3,9}|\d{1,2})[\s\-\/.,]+(\d{4}|\d{2})\b/.exec(t), d, mo, y;
+    if (m) { d = +m[1]; mo = /\d/.test(m[2]) ? +m[2] : MON[m[2].toLowerCase().slice(0, m[2].toLowerCase().indexOf('sept') === 0 ? 4 : 3)]; y = +m[3]; }
+    else { m = /([A-Za-z]{3,9})[\s\-]+(\d{1,2}),?[\s\-]+(\d{4})/.exec(t); if (!m) return ''; mo = MON[m[1].toLowerCase().slice(0, 3)]; d = +m[2]; y = +m[3]; }
+    if (!mo) return ''; if (y < 100) y += 2000; return okDate(y + '-' + mo + '-' + d);
+  }
+  function pAmt(t) {
+    var R = [/payable\s*within\s*due\s*date[^\d\n]{0,40}([\d,]+(?:\.\d+)?)/i, /(?:net|total)\s*(?:amount\s*)?payable[^\d\n]{0,40}([\d,]+(?:\.\d+)?)/i, /amount\s*payable[^\d\n]{0,40}([\d,]+(?:\.\d+)?)/i, /amount\s*due[^\d\n]{0,40}([\d,]+(?:\.\d+)?)/i,
+      /payable[^\d\n]{0,40}\n?[^\d\n]{0,10}([\d,]+(?:\.\d+)?)/i];
+    for (var i = 0; i < R.length; i++) { var m = R[i].exec(t); if (m) { var n = parseFloat(m[1].replace(/,/g, '')); if (isFinite(n) && n >= 0 && n < 1e7) return n; } }
+    return null;
+  }
+  function parseBill(text) {
+    var t = String(text || ''), i = t.search(/due\s*date/i), due = i >= 0 ? pDate(t.slice(i, i + 120)) : '';
+    return { amt: pAmt(t), due: due };
+  }
+  CL.parseBill = parseBill;
+  var billWait = null;
+  (function () {
+    var W = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Web;
+    if (!W || !W.addListener) return;
+    W.addListener('billText', function (e) {
+      if (!billWait || Date.now() - billWait.t > 30 * 60000) return;
+      var r = parseBill(e && e.text), d = bdata(), i = findIdx(d, billWait.id); if (i < 0 || (r.amt === null && !r.due)) return;
+      var b = d.items[i], key = (r.amt === null ? '' : r.amt) + '|' + r.due; if (billWait.key === key) return; billWait.key = key;
+      if (r.due) b.due = r.due;
+      if (r.amt !== null) { b.amt = r.amt; if (r.amt === 0) b.paid = true; }
+      b.est = false; b.chk = Date.now(); bsave(d);
+      CL.toast((r.amt !== null ? 'Rs. ' + Math.round(r.amt).toLocaleString('en') : '') + (r.due ? ' · ' + r.due : '') + ' ✅ ' + tt('بل اپڈیٹ ہو گیا', 'bill updated'), (r.amt !== null ? 'Rs. ' + Math.round(r.amt).toLocaleString('en') : '') + (r.due ? ' · due ' + r.due : '') + ' ✅ bill updated');
+    });
+  })();
   function openBill(b) {
     var url = okUrl(b.url) || coOf(b)[2];
+    if (b.co === 'ke' && (!b.url || /^https?:\/\/(www\.)?ke\.com\.pk\/?$/i.test(b.url))) url = coOf(b)[2];   /* the old home-page link: use the bill page */
+    if (b.co !== 'other') billWait = { id: b.id, t: Date.now() };
     if (!url) { CL.toast('بل کا لنک نہیں۔ "درست کریں" میں لنک ڈالیں', 'No bill link. Add one under "Edit"'); return; }
     if (b.num) copyNum(b.num);
-    var W = CL.webOpen2; if (W) W(url, bname(b), b.co === 'other' ? '' : b.num); else CL.openUrl(url);
+    var W = CL.webOpen2; if (W) W(url, bname(b), b.co === 'other' ? '' : b.num, b.co !== 'other'); else CL.openUrl(url);
+    if (b.co === 'ke') CL.toast('نمبر خود بھر جائے گا۔ تصویر والے حروف لکھ کر View Bill دبائیں، رقم اور تاریخ خود محفوظ ہو جائے گی', 'Number is filled in. Type the picture code and tap View Bill; amount and due date save themselves');
   }
   function findIdx(d, id) { for (var i = 0; i < d.items.length; i++) if (d.items[i].id === id) return i; return -1; }
   function editBill(id) {

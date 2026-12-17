@@ -36,6 +36,7 @@ public class WebPlugin extends Plugin {
     private String curUrl = "";
     private String fillVal = "";
     private String fillHost = "";
+    private boolean readBill = false;
 
     /** "viewbill.ssgc.com.pk" -> "ssgc.com.pk": the number is only typed into pages of the site it was opened for. */
     private static String hostOf(String u) {
@@ -61,6 +62,26 @@ public class WebPlugin extends Plugin {
         + "if(e.maxLength>0&&e.maxLength<v.length)continue;var sc=(ok?10:1)+(e.maxLength>=v.length&&e.maxLength<=v.length+2?3:0);if(sc>bs){bs=sc;best=e;}}"
         + "if(best){if(best.value)return;var s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(best,v);best.dispatchEvent(new Event('input',{bubbles:true}));best.dispatchEvent(new Event('change',{bubbles:true}));return;}if(++n<8)setTimeout(go,700);}go();})('";
 
+    /* K-Electric duplicate-bill page: the 13-digit account number goes in txtAccNo, an 8-digit consumer number in txtConNo;
+       then the cursor waits in the picture-code box, which the person types themself. */
+    private static final String KE_FILL_JS = "(function(v){var n=0;function go(){var a=document.getElementById('txtAccNo'),c=document.getElementById('txtConNo'),k=document.getElementById('txtimgcode');"
+        + "if(!a||!c){if(++n<10)setTimeout(go,600);return;}var t=v.length>=10?a:c;if(!t.value){var s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(t,v);t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));}"
+        + "if(k&&!k.value){try{k.scrollIntoView({block:'center'});k.focus();}catch(e){}}}go();})('";
+    /* Bill reader: watches the page and hands its visible text to the app once a bill (due date + payable amount) is shown. */
+    private static final String READ_JS = "(function(){if(window.__clRead)return;window.__clRead=1;var last='',n=0;function chk(){try{var t=(document.body&&document.body.innerText)||'';"
+        + "if(/due\\s*date/i.test(t)&&/payable|amount|total/i.test(t)&&t!==last){last=t;CleanovaBill.report(location.href,t.slice(0,8000));}}catch(e){}if(++n<600)setTimeout(chk,1500);}chk();})();";
+
+    /** Called from the bill page: only passed on while that page is on the site the bill was opened for. */
+    private class BillBridge {
+        @android.webkit.JavascriptInterface
+        public void report(String url, String text) {
+            if (!readBill || fillHost.length() == 0 || !fillHost.equals(hostOf(url)) || !fillHost.equals(hostOf(curUrl))) return;
+            JSObject o = new JSObject();
+            o.put("url", url); o.put("text", text == null ? "" : text);
+            notifyListeners("billText", o);
+        }
+    }
+
     private int dp(int v) { return (int) (v * getActivity().getResources().getDisplayMetrics().density + 0.5f); }
 
     private TextView btn(String t, int sp) {
@@ -80,6 +101,7 @@ public class WebPlugin extends Plugin {
         if (!url.startsWith("http")) { call.reject("bad url"); return; }
         fillVal = call.getString("fill", "").replaceAll("[^A-Za-z0-9\\-]", "");
         fillHost = hostOf(url);
+        readBill = call.getBoolean("bill", false);
         getActivity().runOnUiThread(new Runnable() { public void run() {
             try {
                 if (root != null) { curUrl = url; wv.loadUrl(url); if (titleV != null) titleV.setText(title); call.resolve(); return; }
@@ -116,6 +138,7 @@ public class WebPlugin extends Plugin {
                 wv = new WebView(a);
                 WebSettings s = wv.getSettings();
                 s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
+                wv.addJavascriptInterface(new BillBridge(), "CleanovaBill");
                 s.setMediaPlaybackRequiresUserGesture(false);
                 s.setLoadWithOverviewMode(true); s.setUseWideViewPort(true);
                 s.setSupportMultipleWindows(false);
@@ -133,8 +156,9 @@ public class WebPlugin extends Plugin {
                     @Override public void onPageFinished(WebView v, String u) {
                         bar.setVisibility(View.GONE);
                         if (fillVal.length() > 0 && fillHost.length() > 0 && fillHost.equals(hostOf(u))) {
-                            v.evaluateJavascript(FILL_JS + fillVal + "');", null);
+                            v.evaluateJavascript(("ke.com.pk".equals(fillHost) ? KE_FILL_JS : FILL_JS) + fillVal + "');", null);
                         }
+                        if (readBill && fillHost.length() > 0 && fillHost.equals(hostOf(u))) v.evaluateJavascript(READ_JS, null);
                     }
                 });
                 wv.setWebChromeClient(new WebChromeClient() {
