@@ -29,6 +29,16 @@ srv.listen(8199, async () => {
     const d = CL.billsData(); CL.S.back = []; CL.S.view = 'bills'; CL.render();
     return d.items.map(b => b.co + ':' + b.num).join(',') + '|' + document.getElementById('body').innerText.includes('Rent');
   });
+  /* Today card: a medicine whose time has passed stays until it is ticked, and own records can be searched */
+  const today = await p.evaluate(() => {
+    const d = new Date(); d.setDate(d.getDate() - 3); d.setHours(0, 0, 0, 0);
+    CL.store('life.rem', [{ id: 'sm1', nid: 1, title: 'Smoke pill', cat: 'med', at: d.getTime(), rep: 'daily' }]);
+    CL.store('life.ledger', [{ id: 's2', t: 1, who: 'Kamran', amt: 5000, dir: 'owed', note: '', done: 0 }]);
+    CL.S.back = []; CL.S.view = 'life'; CL.render();
+    const b = document.querySelector('#tdc [data-tdok="sm1"]'); if (!b) return false; b.click();
+    return !document.querySelector('#tdc [data-tdok="sm1"]') && CL.findMine('kamran', x => String(x).toLowerCase()).includes('Kamran');
+  });
+  ok.push('today:' + today);
   ok.push('billsMigrate:' + (bills === 'lesco:04111234567890,other:|true'));
   /* text to voice: a WAV from the (mock) engine must become a real MP3 with lamejs */
   const mp3 = await p.evaluate(async () => {

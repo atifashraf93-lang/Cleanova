@@ -659,8 +659,9 @@ window.CLifeInit15 = function (CL) {
   function psoParse(html) {
     var tx = String(html).replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
     function row(name) {
-      var re = new RegExp(name + '[^0-9]{0,80}?(?<![\\d.])(\\d{3}(?:\\.\\d{1,2})?)(?!\\d)', 'g'), m;
-      while ((m = re.exec(tx))) { var v = +m[1]; if (v >= 100 && v < 1500) { var e = /([A-Z][a-z]+ \\d{1,2}, \\d{4})/.exec(tx.slice(m.index, m.index + 260)); return { v: v, eff: e ? e[1] : '', pso: true }; } }
+      /* names may be in capitals and the price may be written Rs.303/Ltr; "Effective From: <date>" stands above each table */
+      var re = new RegExp('\\b' + name + '\\b(?:\\s*\\([^)]*\\))?[^0-9a-z]{0,20}(?:rs\\.?\\s*)?(\\d{3}(?:\\.\\d{1,2})?)(?!\\d)', 'gi'), m;
+      while ((m = re.exec(tx))) { var v = +m[1]; if (v >= 100 && v < 1500) { var e = /effective from:?\s*([a-z]+ \d{1,2}, \d{4})(?![\s\S]*effective from)/i.exec(tx.slice(Math.max(0, m.index - 3000), m.index)); return { v: v, eff: e ? e[1] : '', pso: true }; } }
       return null;
     }
     return { petrol: row('Premier Euro 5'), diesel: row('Hi-Cetane Diesel Euro 5'), octane: row('Octane Euro 5'), ldo: row('LDO'), sko: row('SKO') };
@@ -686,7 +687,8 @@ window.CLifeInit15 = function (CL) {
       note(tt('قیمت PSO کی سرکاری سائٹ سے لی جاتی ہے، نہ مل سکے تو خبروں کی سرخیوں سے۔ ادائیگی سے پہلے پمپ کی قیمت دیکھ لیں۔', 'The price is read from the official PSO site, or from news headlines if that fails. Check the pump price before you rely on it.')) + CL.footer();
     function paint(c) {
       var b = $('#fbox'); if (!b) return;
-      if (!c || !c.list || !c.list.length) { b.innerHTML = '<span class="mut">' + tt('قیمت نہیں مل سکی، انٹرنیٹ دیکھیں', 'Could not get the price, check the internet') + '</span><button class="btn o" id="frf">⟳ ' + tt('دوبارہ', 'Retry') + '</button>'; $('#frf').onclick = function () { fuelLoad(true).then(paint); }; return; }
+      if (c && !c.list) c.list = [];
+      if (!c || (!c.petrol && !c.diesel && !c.list.length)) { b.innerHTML = '<span class="mut">' + tt('قیمت نہیں مل سکی، انٹرنیٹ دیکھیں', 'Could not get the price, check the internet') + '</span><button class="btn o" id="frf">⟳ ' + tt('دوبارہ', 'Retry') + '</button>'; $('#frf').onclick = function () { fuelLoad(true).then(paint); }; return; }
       var P = c.petrol, D = c.diesel, ch = P && c.prev ? P.v - c.prev : 0;
       b.innerHTML = '<div class="kv" style="border:0"><span style="font-size:17px">⛽ ' + tt('پیٹرول', 'Petrol') + '</span><b style="font-size:26px;direction:ltr">' + (P ? 'Rs. ' + P.v : '–') + '</b></div>' + (ch ? '<div style="text-align:end;color:' + (ch < 0 ? '#22c55e' : '#ef4444') + ';direction:ltr;font-size:13px">' + (ch < 0 ? '▼ ' : '▲ ') + Math.abs(ch).toFixed(2) + '</div>' : '') +
         '<div class="kv"><span>🛢 ' + tt('ڈیزل', 'Diesel') + '</span><b style="direction:ltr">' + (D ? 'Rs. ' + D.v : '–') + '</b></div>' + (c.octane ? '<div class="kv"><span>🏎 ' + tt('ہائی اوکٹین', 'High octane') + '</span><b style="direction:ltr">Rs. ' + c.octane.v + '</b></div>' : '') + (c.ldo ? '<div class="kv"><span>' + tt('لائٹ ڈیزل (LDO)', 'Light diesel (LDO)') + '</span><b style="direction:ltr">Rs. ' + c.ldo.v + '</b></div>' : '') + (c.sko ? '<div class="kv"><span>' + tt('مٹی کا تیل', 'Kerosene') + '</span><b style="direction:ltr">Rs. ' + c.sko.v + '</b></div>' : '') + '<div class="mut" style="font-size:12px;margin-top:6px">' + (P && P.pso ? '✅ ' + tt('PSO کی سرکاری سائٹ سے', 'From the official PSO site') + (P.eff ? ' · ' + tt('نافذ: ', 'Effective: ') + P.eff : '') : '⚠️ ' + tt('خبروں کی سرخیوں سے، سرکاری قیمت نہیں مل سکی', 'From news headlines; the official price could not be read')) + '<br>' + tt('آخری اپ ڈیٹ: ', 'Updated: ') + new Date(c.t).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' }) + '</div><button class="btn o" id="frf">⟳ ' + tt('تازہ کریں', 'Refresh') + '</button>';
@@ -704,7 +706,7 @@ window.CLifeInit15 = function (CL) {
     var g = document.querySelector('#body .lgreet'), old = document.getElementById('fuelc'); if (old) old.remove(); if (!g) return;
     var c = lget('fuel', null); if (!c || !c.petrol) return;
     var ch = c.prev ? c.petrol.v - c.prev : 0;
-    g.insertAdjacentHTML('afterend', '<button class="card" id="fuelc" style="width:100%;display:flex;gap:12px;align-items:center;margin:8px 0;text-align:start"><span style="font-size:24px">⛽</span><div style="flex:1"><b>' + tt('پیٹرول', 'Petrol') + ' Rs. ' + c.petrol.v + '</b><small style="display:block;color:var(--mut);font-size:12.5px">' + (c.diesel ? tt('ڈیزل', 'Diesel') + ' Rs. ' + c.diesel.v : '') + '</small></div>' + (ch ? '<b style="color:' + (ch < 0 ? '#22c55e' : '#ef4444') + ';direction:ltr">' + (ch < 0 ? '▼ ' : '▲ ') + Math.abs(ch).toFixed(2) + '</b>' : '<small style="color:var(--mut);direction:ltr">' + new Date(c.t).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' }) + '</small>') + '</button>');
+    g.insertAdjacentHTML('afterend', '<button class="card" id="fuelc" style="width:100%;display:flex;gap:12px;align-items:center;margin:8px 0;text-align:start"><span style="font-size:24px">⛽</span><div style="flex:1"><b>' + tt('پیٹرول', 'Petrol') + ' Rs. ' + c.petrol.v + '</b><small style="display:block;color:var(--mut);font-size:12.5px">' + (c.petrol.pso ? '' : '⚠️ ' + tt('خبر سے اندازہ · ', 'from news · ')) + (c.diesel ? tt('ڈیزل', 'Diesel') + ' Rs. ' + c.diesel.v : '') + '</small></div>' + (ch ? '<b style="color:' + (ch < 0 ? '#22c55e' : '#ef4444') + ';direction:ltr">' + (ch < 0 ? '▼ ' : '▲ ') + Math.abs(ch).toFixed(2) + '</b>' : '<small style="color:var(--mut);direction:ltr">' + new Date(c.t).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' }) + '</small>') + '</button>');
     document.getElementById('fuelc').onclick = function () { CL.go('fuel'); };
   });
   setTimeout(function () { var c = lget('fuel', null); if (!c || Date.now() - c.t > 3600000) fuelLoad(false); }, 7000);

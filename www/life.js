@@ -13,7 +13,11 @@ window.CLifeInit = function (CL) {
   function dkey(d) { d = d || new Date(); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()); }
   function startOfDay(d) { d = new Date(d); d.setHours(0, 0, 0, 0); return d.getTime(); }
   function fdate(t) { return '<bdi dir="ltr">' + new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' · ' + pad(new Date(t).getHours()) + ':' + pad(new Date(t).getMinutes()) + '</bdi>'; }
-  function fday(t) { return new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  /* day and month names are written here, so Urdu never depends on the phone's language data */
+  var UD = ['اتوار', 'پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ'], UM = ['جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون', 'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر'];
+  function dayName(t) { var d = new Date(t); return PREF.lang === 'en' ? d.toLocaleDateString('en-GB', { weekday: 'long' }) : UD[d.getDay()]; }
+  CL.dayName = dayName;
+  function fday(t) { var d = new Date(t); return PREF.lang === 'en' ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : UD[d.getDay()] + '، ' + d.getDate() + ' ' + UM[d.getMonth()]; }
   function rs(n) { return 'Rs ' + Math.round(n).toLocaleString('en'); }
   function tr(k) { var e = {}; e[k] = 1; return e; }
   var TO = CL.TAB_OF;
@@ -44,6 +48,7 @@ window.CLifeInit = function (CL) {
       l = l - (Math.floor((30 - j) / 15)) * (Math.floor((17719 * j) / 50)) - (Math.floor(j / 16)) * (Math.floor((15238 * j) / 43)) + 29;
       var m = Math.floor((24 * l) / 709), day = l - Math.floor((709 * m) / 24), yr = 30 * n + j - 30;
       var M = ['Muharram', 'Safar', "Rabi' I", "Rabi' II", 'Jumada I', 'Jumada II', 'Rajab', "Sha'ban", 'Ramadan', 'Shawwal', "Dhu al-Qi'dah", 'Dhu al-Hijjah'];
+      if (PREF.lang !== 'en') M = ['محرم', 'صفر', 'ربیع الاول', 'ربیع الثانی', 'جمادی الاول', 'جمادی الثانی', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذوالقعدہ', 'ذوالحجہ'];
       return day + ' ' + M[m - 1] + ' ' + yr;
     } catch (e) { return ''; }
   }
@@ -83,8 +88,8 @@ window.CLifeInit = function (CL) {
     var cal = Math.round(steps * 0.04), wat = waterToday(), wg = lget('wgoal', 8);
     var free = S.total ? S.free : 0, usedPct = S.total ? Math.round((S.total - S.free) / S.total * 100) : 0;
     var ups = upcoming(5), pending = lget('rem', []).length;
-    var date = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }), hj = hijri();
-    var h = '<div class="lgreet"><h2>' + greet[PREF.lang === 'en' ? 1 : 0] + ' 👋</h2><p>' + esc(date) + (hj ? ' · ' + esc(hj) + ' AH' : '') + '</p></div>';
+    var nd = new Date(), date = PREF.lang === 'en' ? nd.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }) : UD[nd.getDay()] + '، ' + nd.getDate() + ' ' + UM[nd.getMonth()] + ' ' + nd.getFullYear(), hj = hijri();
+    var h = '<div class="lgreet"><h2>' + greet[PREF.lang === 'en' ? 1 : 0] + ' 👋</h2><p' + (PREF.lang === 'en' ? '' : ' style="direction:rtl"') + '>' + esc(date) + (hj ? ' · ' + esc(hj) + tt(' ھ', ' AH') : '') + '</p></div>';
     h += '<div class="lhero"><div class="lhr"><div class="lring"><svg viewBox="0 0 132 132"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs><circle cx="66" cy="66" r="56" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="66" cy="66" r="56" fill="none" stroke="url(#lg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="351.9" stroke-dashoffset="' + off.toFixed(1) + '"/></svg><div class="c"><small>' + tt('قدم', 'STEPS') + '</small><b>' + steps.toLocaleString('en') + '</b><small>' + tt('ہدف ', 'of ') + goal.toLocaleString('en') + '</small></div></div>' +
       '<div class="lst"><div><span class="dd" style="background:' + rgba(1, .18) + ';color:rgb(var(--c1))">' + ico('route') + '</span><span><b>' + CL.km(td.distance || 0) + '</b><small>' + tt('آج کا سفر', 'Travelled today') + '</small></span></div>' +
       '<div><span class="dd" style="background:' + rgba(2, .18) + ';color:rgb(var(--c2))">' + ico('flame') + '</span><span><b>' + cal + ' kcal</b><small>' + tt('قدموں سے', 'From walking') + '</small></span></div>' +
@@ -455,6 +460,6 @@ window.CLifeInit = function (CL) {
     };
   }
   V.backup = vBackup;
-  CL.u = { lget: lget, lset: lset, uid: uid, L: L, num: num, pad: pad, dkey: dkey, startOfDay: startOfDay, chips: chips, bind: bind, rgba: rgba, ib: ib, rs: rs, nav: nav, disc: disc, bars: bars, fdate: fdate, fday: fday, scheduleLN: scheduleLN, cancelLN: cancelLN, upcoming: upcoming, waterToday: waterToday, spentOn: spentOn, prof: prof, EC: EC, EF: EF, rgb: rgb, TO: TO, nowLocal: nowLocal, sugSt: sugSt, bpSt: bpSt, brand: brand, vLife: vLife, vExp: vExp };
+  CL.u = { lget: lget, lset: lset, uid: uid, L: L, num: num, pad: pad, dkey: dkey, startOfDay: startOfDay, chips: chips, bind: bind, rgba: rgba, ib: ib, rs: rs, nav: nav, disc: disc, bars: bars, fdate: fdate, fday: fday, scheduleLN: scheduleLN, cancelLN: cancelLN, upcoming: upcoming, nextOcc: nextOcc, inTxt: inTxt, RC: RC, waterToday: waterToday, spentOn: spentOn, prof: prof, EC: EC, EF: EF, rgb: rgb, TO: TO, nowLocal: nowLocal, sugSt: sugSt, bpSt: bpSt, brand: brand, vLife: vLife, vExp: vExp };
   if (window.CLifeInit2) window.CLifeInit2(CL);
 };

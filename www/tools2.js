@@ -69,7 +69,7 @@ window.CLifeInit7 = function (CL) {
   }
   function isFav(id) { return lget('tl.fav', []).indexOf(id) >= 0; }
   function toggleFav(id) { var f = lget('tl.fav', []), i = f.indexOf(id); if (i >= 0) f.splice(i, 1); else f.push(id); lset('tl.fav', f); }
-  function icon(m) { return m.ic.length < 4 ? '<span style="font-size:19px;line-height:1">' + m.ic + '</span>' : CL.ico(m.ic); }
+  function icon(m) { return !/^[a-z0-9]+$/i.test(m.ic) ? '<span style="font-size:19px;line-height:1">' + m.ic + '</span>' : CL.ico(m.ic); }
   function tile(id) {
     var m = REG[id]; if (!m) return '';
     var nw = m.isNew && !opened()[id];
@@ -108,7 +108,7 @@ window.CLifeInit7 = function (CL) {
     var seen = {}; order = order.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; });
     var shown = order.slice(0, 11);
     return otdCard() +
-      '<button class="srch" id="tsb">🔍 ' + tt('ٹول ڈھونڈیں… (مثلاً بل، پیٹرول، ٹکٹ)', 'Find a tool… (bill, fuel, ticket)') + '</button>' +
+      '<button class="srch" id="tsb">🔍 ' + tt('ٹول یا اپنا ریکارڈ ڈھونڈیں…', 'Find a tool or your own records…') + '</button>' +
       '<div class="sec">' + (fav.length ? '⭐ ' + tt('پسندیدہ اور مزید', 'FAVOURITES & MORE') : tt('مزید', 'MORE')) + '</div><div class="mg">' + shown.map(tile).join('') + '<button class="mt" data-mv="tools"><span class="dd" style="background:' + rgba(6, .18) + ';color:rgb(var(--c6))"><span style="font-size:19px;line-height:1">🧰</span></span><span>' + tt('سب ٹولز', 'All tools') + ' (' + (ORDER.length - 1) + ')</span></button></div>';
   }
   var baseLife = V.life;
@@ -121,7 +121,7 @@ window.CLifeInit7 = function (CL) {
       var foot = document.querySelector('#body .foot');
       if (foot) foot.insertAdjacentHTML('beforebegin', html); else $('#body').insertAdjacentHTML('beforeend', html);
       bind('mv', function (v) { nav(v); });
-      var sb = $('#tsb'); if (sb) sb.onclick = function () { TF.q = ''; nav('tools'); };
+      var sb = $('#tsb'); if (sb) sb.onclick = function () { TF.q = ''; TF.cat = 'all'; nav('tools'); setTimeout(function () { var i = $('#tq'); if (i) i.focus(); }, 60); };
       bind('otdl', function () { lset('tl.skip', dayNum()); V.life(true); });
       bind('otdn', function (id) { var d = lget('tl.dis', []); if (d.indexOf(id) < 0) d.push(id); lset('tl.dis', d); lset('tl.otd', null); CL.toast('ٹھیک ہے، یہ نہیں دکھائیں گے', 'OK, will not show this one'); V.life(true); });
       (CL.homeHooks || []).forEach(function (fn) { try { fn(soft); } catch (e) { /* ignore */ } });
@@ -166,13 +166,15 @@ window.CLifeInit7 = function (CL) {
     }).join('');
   }
   function paintList() {
-    var b = $('#tlist'); if (!b) return; b.innerHTML = listHtml();
+    var b = $('#tlist'); if (!b) return; var mine = CL.findMine && TF.q ? CL.findMine(TF.q, norm) : '';
+    b.innerHTML = mine + (mine ? '<div class="sec">' + tt('ٹولز', 'TOOLS') + '</div>' + (ORDER.some(matches) ? listHtml() : '<p class="note">' + tt('اس نام کا کوئی ٹول نہیں', 'No tool with this name') + '</p>') : listHtml());
+    bind('fm', function (v) { S.remCat = null; nav(v); });
     bind('mv', function (v) { nav(v); });
     bind('tf', function (id) { toggleFav(id); paintList(); });
   }
   function vTools() {
     CL.setTop(T('تمام ٹولز', 'All tools'));
-    $('#body').innerHTML = '<input class="inp" id="tq" placeholder="' + tt('🔍 ڈھونڈیں: بل، ٹکٹ، پیٹرول، qr…', '🔍 Search: bill, ticket, fuel, qr…') + '" value="' + esc(TF.q) + '" style="margin-top:8px" enterkeyhint="search">' +
+    $('#body').innerHTML = '<input class="inp" id="tq" placeholder="' + tt('🔍 ٹول، نام، نمبر یا رقم لکھیں', '🔍 Tool, name, number or amount') + '" value="' + esc(TF.q) + '" style="margin-top:8px" enterkeyhint="search">' +
       chips(CATS, TF.cat, 'tc').replace('class="chips"', 'class="chips" style="margin-top:8px;flex-wrap:wrap"') +
       '<div id="tlist"></div><button class="sbtn" id="tnew" style="width:100%;margin-top:6px">✨ ' + tt('نیا کیا ہے', "What's new") + '</button>' +
       '<label class="uchk2"><input type="checkbox" id="totd"' + (lget('tl.otdoff', false) ? '' : ' checked') + '> ' + tt('ہوم پر "آج کا ٹول" دکھائیں', 'Show "Tool of the day" on Home') + '</label>' + CL.footer();

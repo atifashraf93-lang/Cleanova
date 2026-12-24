@@ -297,7 +297,7 @@
     setBottom('<button class="btn" id="movebtn">' + T('ٹریش میں بھیجیں (' + t.n + ' · ' + fmt(t.b) + ')', 'Move selected to trash (' + t.n + ' · ' + fmt(t.b) + ')') + '</button>');
     $('#movebtn').onclick = confirmMove;
   }
-  function footer() { return '<div class="foot">' + tt('سب کچھ آپ کے فون میں ہوتا ہے، کچھ اپلوڈ نہیں ہوتا۔', 'Everything stays on your phone. Nothing is uploaded.') + '<br>Developed by <b>SMAA</b></div>'; }
+  function footer() { return '<div class="foot">' + tt('آپ کا ریکارڈ آپ کے فون میں رہتا ہے۔ چیٹ اور فیملی سرکل انٹرنیٹ سے چلتے ہیں۔ استعمال کی گمنام گنتی ترتیبات سے بند ہو سکتی ہے۔', 'Your records stay on your phone. Chat and Family circle use the internet. Anonymous usage counts can be switched off in Settings.') + '<br>Developed by <b>SMAA</b></div>'; }
 
   function render() {
     if (S.view === 'home' && !S.granted) S.view = 'gate';

@@ -76,7 +76,7 @@ window.CLifeInit17 = function (CL) {
     function put(e) { if (e && used.indexOf(e) < 0) { used.push(e); order.push(e); } }
     function sec(t, extra) { var d = document.createElement('div'); d.className = 'sec smsec'; d.innerHTML = '<i></i>' + t + (extra || ''); put(d); }
     if (hero) hero.classList.add('dh');
-    put(hero);
+    put(q('#tdc')); put(hero);
     var bt = document.createElement('div'); bt.innerHTML = billsCard(); var bEl = bt.firstChild; bEl.onclick = function () { CL.go('bills'); }; put(bEl);
     if (CL.secCard) { var st = document.createElement('div'); st.innerHTML = CL.secCard(); var sEl = st.firstChild; sEl.onclick = function () { CL.go('security'); }; put(sEl); }
     /* most used */
@@ -87,8 +87,8 @@ window.CLifeInit17 = function (CL) {
     put(grid);
     put(tsb);
     /* live cards */
-    var live = { m: [rems, spd, fuel, news], d: [spd, fuel, news, rems], e: [rems, spd, news, fuel], n: [rems, spd] }[sl].filter(Boolean);
-    if (live.length) { sec(tt('آج کا حال', 'TODAY')); live.forEach(put); }
+    var live = { m: [spd, fuel, news], d: [spd, fuel, news], e: [spd, news, fuel], n: [spd] }[sl].filter(Boolean);
+    if (live.length) { sec(tt('آج کا حال', 'RIGHT NOW')); live.forEach(put); }
     var more = document.createElement('div'); more.id = 'smmore'; more.hidden = true;
     var btn = document.createElement('button'); btn.className = 'card'; btn.id = 'smmb'; btn.style.cssText = 'width:100%;text-align:center;margin:12px 0 4px;font-weight:700';
     btn.textContent = '⌄ ' + tt('مزید', 'More');

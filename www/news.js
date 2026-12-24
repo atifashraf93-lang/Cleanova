@@ -12,7 +12,7 @@ window.CLifeInit3 = function (CL) {
   var OUTLETS = [
     { id: 'dawn', n: ['ڈان', 'Dawn'], f: [['https://www.dawn.com/feeds/home', 'pk'], ['https://www.dawn.com/feeds/business', 'biz'], ['https://www.dawn.com/feeds/sport', 'sport']] },
     { id: 'tribune', n: ['ایکسپریس ٹریبیون', 'Express Tribune'], f: [['https://tribune.com.pk/feed/pakistan', 'pk'], ['https://tribune.com.pk/feed/business', 'biz']] },
-    { id: 'ary', n: ['اے آر وائی نیوز', 'ARY News'], f: [['https://arynews.tv/feed/', 'pk']] },
+    { id: 'ary', n: ['اے آر وائی نیوز', 'ARY News'], f: [['https://arynews.tv/feed/', 'pk', 'https://news.google.com/rss/search?q=site:arynews.tv+when:1d&hl=en-PK&gl=PK&ceid=PK:en']] },
     { id: 'bbcurdu', n: ['بی بی سی اردو', 'BBC Urdu'], f: [['https://feeds.bbci.co.uk/urdu/rss.xml', 'urdu']] },
     { id: 'bbc', n: ['بی بی سی نیوز', 'BBC News'], f: [['https://feeds.bbci.co.uk/news/world/rss.xml', 'world'], ['https://feeds.bbci.co.uk/news/business/rss.xml', 'biz'], ['https://feeds.bbci.co.uk/news/technology/rss.xml', 'tech'], ['https://feeds.bbci.co.uk/sport/rss.xml', 'sport']] },
     { id: 'aj', n: ['الجزیرہ', 'Al Jazeera'], f: [['https://www.aljazeera.com/xml/rss/all.xml', 'world']] },
@@ -43,13 +43,14 @@ window.CLifeInit3 = function (CL) {
     if (doc.getElementsByTagName('parsererror').length) return [];
     var nodes = [].slice.call(doc.getElementsByTagName('item')); if (!nodes.length) nodes = [].slice.call(doc.getElementsByTagName('entry'));
     var out = [];
-    nodes.slice(0, 14).forEach(function (n) {
+    nodes.forEach(function (n) {
       var t = plain(txt(n, ['title'])), l = txt(n, ['link']);
       if (!l) { var a = n.getElementsByTagName('link')[0]; l = a ? (a.getAttribute('href') || '') : ''; }
       var d = Date.parse(txt(n, ['pubDate', 'dc:date', 'published', 'updated'])) || 0;
+      if (outlet.id === 'ary') t = t.replace(/\s+-\s+ARY ?news(\.tv)?$/i, '');
       if (t && /^https?:\/\//.test(l)) out.push({ t: t, l: l, d: d, o: outlet.id, c: cat });
     });
-    return out;
+    return out.sort(function (a, b) { return b.d - a.d; }).slice(0, 14); /* search feeds are not in date order */
   }
   CL.newsBills = function () { return items('bills').sort(function (a, b) { return b.d - a.d; }).slice(0, 5); };
   CL.newsRefresh = function (f) { return refresh(f); };
@@ -62,7 +63,9 @@ window.CLifeInit3 = function (CL) {
     OUTLETS.forEach(function (o) {
       if (on.indexOf(o.id) < 0) return;
       o.f.forEach(function (f) {
-        jobs.push(timeout(fetch(f[0], { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('http'); return r.text(); }), 12000).then(function (x) { return parseFeed(x, o, f[1]); }).catch(function () { return []; }));
+        var get = function (u) { return timeout(fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('http'); return r.text(); }), 12000).then(function (x) { return parseFeed(x, o, f[1]); }); };
+        /* f[2]: second address, used when the publisher's own feed is blocked or empty */
+        jobs.push(get(f[0]).then(function (l) { if (!l.length) throw new Error('empty'); return l; }).catch(function () { return f[2] ? get(f[2]) : []; }).catch(function () { return []; }));
       });
     });
     busy = Promise.all(jobs).then(function (lists) {
@@ -192,7 +195,7 @@ window.CLifeInit3 = function (CL) {
     { g: 'world', id: 'bbc', n: ['بی بی سی نیوز', 'BBC News'], s: 'BBC News', c: '#be123c', u: 'https://www.youtube.com/user/BBCNEWS/live' },
     { g: 'world', id: 'aje', n: ['الجزیرہ انگلش', 'Al Jazeera English'], s: 'Al Jazeera English', c: '#a16207', u: 'https://www.youtube.com/@aljazeeraenglish/live' },
     { g: 'world', id: 'dw', n: ['ڈی ڈبلیو نیوز', 'DW News'], s: 'DW News', c: '#0369a1', u: 'https://www.youtube.com/@DWNews/live' },
-    { g: 'world', id: 'f24', n: ['فرانس 24', 'France 24 English'], s: 'France 24 English', c: '#1e40af', u: 'https://www.youtube.com/@FRANCE24English/live' },
+    { g: 'world', id: 'f24', n: ['فرانس 24', 'France 24 English'], s: 'France 24 English', c: '#1e40af', u: 'https://www.youtube.com/@France24_en/live' },
     { g: 'world', id: 'sky', n: ['سکائی نیوز', 'Sky News'], s: 'Sky News', c: '#b91c1c', u: 'https://www.youtube.com/@SkyNews/live' },
     { g: 'islamic', id: 'trt', n: ['ٹی آر ٹی ورلڈ', 'TRT World'], s: 'TRT World', c: '#dc2626', u: 'https://www.youtube.com/@trtworld/live' }
   ];

@@ -201,7 +201,7 @@ window.CLifeInit2 = function (CL) {
     if (c && c.cur) {
       var w = wx(c.cur.weather_code), d = c.daily;
       h += '<div class="lhero"><div class="mut">' + esc(c.city) + ' · ' + ago(c.t) + '</div><div style="display:flex;align-items:center;gap:12px"><div style="font-size:56px">' + w[0] + '</div><div><div class="big2">' + Math.round(c.cur.temperature_2m) + '°C</div><div class="mut">' + (PREF.lang === 'en' ? w[2] : w[1]) + ' · ' + tt('محسوس ', 'feels ') + Math.round(c.cur.apparent_temperature) + '°</div></div></div><div class="stat"><div><b>' + c.cur.relative_humidity_2m + '%</b><small>' + tt('نمی', 'Humidity') + '</small></div><div><b>' + Math.round(c.cur.wind_speed_10m) + '</b><small>km/h ' + tt('ہوا', 'wind') + '</small></div><div><b>' + (d.precipitation_probability_max ? d.precipitation_probability_max[0] : 0) + '%</b><small>' + tt('بارش کا امکان', 'Rain chance') + '</small></div></div></div>';
-      h += '<div class="card">' + d.time.map(function (day, i) { var x = wx(d.weather_code[i]); return '<div class="ent"><span style="font-size:26px">' + x[0] + '</span><div class="m"><b>' + (i === 0 ? tt('آج', 'Today') : new Date(day).toLocaleDateString('en-GB', { weekday: 'long' })) + '</b><small>' + (PREF.lang === 'en' ? x[2] : x[1]) + '</small></div><span class="v">' + Math.round(d.temperature_2m_max[i]) + '° / ' + Math.round(d.temperature_2m_min[i]) + '°</span></div>'; }).join('') + '</div>';
+      h += '<div class="card">' + d.time.map(function (day, i) { var x = wx(d.weather_code[i]); return '<div class="ent"><span style="font-size:26px">' + x[0] + '</span><div class="m"><b>' + (i === 0 ? tt('آج', 'Today') : CL.dayName(day + 'T12:00:00')) + '</b><small>' + (PREF.lang === 'en' ? x[2] : x[1]) + '</small></div><span class="v">' + Math.round(d.temperature_2m_max[i]) + '° / ' + Math.round(d.temperature_2m_min[i]) + '°</span></div>'; }).join('') + '</div>';
     } else h += '<div class="card center"><div class="spin"></div></div>';
     if (err) h += '<p class="note">' + tt('انٹرنیٹ سے موسم نہیں آ سکا۔ پچھلا محفوظ موسم دکھایا جا رہا ہے۔', 'Could not reach the internet. Showing the last saved weather.') + '</p>';
     $('#body').innerHTML = h + '<p class="note">' + tt('ڈیٹا Open-Meteo سے، انٹرنیٹ درکار۔', 'Data from Open-Meteo, internet needed.') + '</p>' + CL.footer();
@@ -492,14 +492,14 @@ window.CLifeInit2 = function (CL) {
     hid.forEach(function (k) { var e = document.querySelector('.bento [data-nav="' + map[k] + '"]'); if (e) e.remove(); });
     var foot = document.querySelector('#body .foot'); if (foot) foot.insertAdjacentHTML('beforebegin', moreGrid());
     var wc = lget('wcache', null), g = document.querySelector('.lgreet');
-    if (g) { g.style.position = 'relative'; g.insertAdjacentHTML('beforeend', '<button id="wchip" class="sbtn" style="position:absolute;top:0;inset-inline-end:0;min-height:38px;padding:0 12px;direction:ltr">' + (wc && wc.cur ? wx(wc.cur.weather_code)[0] + ' ' + Math.round(wc.cur.temperature_2m) + '°' : '☁ --') + '</button>'); $('#wchip').onclick = function () { nav('weather'); }; }
+    if (g) { g.style.position = 'relative'; g.insertAdjacentHTML('beforeend', '<button id="wchip" class="sbtn" style="position:absolute;top:0;' + (PREF.lang === 'en' ? 'right' : 'left') + ':0;min-height:38px;padding:0 12px;direction:ltr">' + (wc && wc.cur ? wx(wc.cur.weather_code)[0] + ' ' + Math.round(wc.cur.temperature_2m) + '°' : '☁ --') + '</button>'); $('#wchip').onclick = function () { nav('weather'); }; }
     bind('mv', function (v) { nav(v); });
     if (!soft && !lget('onb', false)) setTimeout(onboard, 600);
     if (!soft && !(wc && Date.now() - wc.t < 3600000)) loadWeather(false).then(function () { if (S.view === 'life') V.life(true); }).catch(function () { /* offline */ });
   };
   function onboard() {
     if (S.view !== 'life' || lget('onb', false) || $('#lock')) return; var m = $('#modal'); m.hidden = false;
-    $('#sheet').innerHTML = '<div class="logo" style="width:56px;height:56px;border-radius:17px;margin:0 auto 10px">' + ico('spark') + '</div><h2 style="text-align:center;font-size:21px">' + tt('Cleanova Life میں خوش آمدید', 'Welcome to Cleanova Life') + '</h2><ul style="margin:12px 18px;line-height:1.9;font-size:15px"><li>' + tt('سب کچھ آپ کے فون میں رہتا ہے', 'Everything stays on your phone') + '</li><li>' + tt('پروفائل بنائیں تاکہ ڈائٹ اور BMI نکلے', 'Create a profile for diet and BMI') + '</li><li>' + tt('ترتیبات میں تھیم، رنگ اور ایپ لاک', 'Theme, colour and app lock are in Settings') + '</li></ul><button class="btn" id="obp">' + T('پروفائل بنائیں', 'Create profile') + '</button><button class="sbtn" id="obl" style="width:100%;margin-top:10px">' + tt('بعد میں', 'Maybe later') + '</button>';
+    $('#sheet').innerHTML = '<div class="logo" style="width:56px;height:56px;border-radius:17px;margin:0 auto 10px">' + ico('spark') + '</div><h2 style="text-align:center;font-size:21px">' + tt('Cleanova Life میں خوش آمدید', 'Welcome to Cleanova Life') + '</h2><ul style="margin:12px 18px;line-height:1.9;font-size:15px"><li>' + tt('آپ کا ریکارڈ آپ کے فون میں رہتا ہے', 'Your records stay on your phone') + '</li><li>' + tt('پروفائل بنائیں تاکہ ڈائٹ اور BMI نکلے', 'Create a profile for diet and BMI') + '</li><li>' + tt('ترتیبات میں تھیم، رنگ اور ایپ لاک', 'Theme, colour and app lock are in Settings') + '</li></ul><button class="btn" id="obp">' + T('پروفائل بنائیں', 'Create profile') + '</button><button class="sbtn" id="obl" style="width:100%;margin-top:10px">' + tt('بعد میں', 'Maybe later') + '</button>';
     $('#obl').onclick = function () { lset('onb', true); m.hidden = true; }; $('#obp').onclick = function () { lset('onb', true); m.hidden = true; nav('profile'); };
   }
   /* the update notice lives in tools9.js (upd) and tools10.js (doUpdate) */
@@ -521,4 +521,5 @@ window.CLifeInit2 = function (CL) {
   if (window.CLifeInit18) window.CLifeInit18(CL);
   if (window.CLifeInit19) window.CLifeInit19(CL);
   if (window.CLifeInit20) window.CLifeInit20(CL);
+  if (window.CLifeInit21) window.CLifeInit21(CL);
 };

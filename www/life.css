@@ -163,7 +163,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .smc{position:absolute;top:7px;inset-inline-end:9px;font:700 10px system-ui;font-style:normal;color:var(--mut);direction:ltr}
 #smq+#tsb{margin-top:14px}
 
-.lgreet h2{padding-inline:96px}.lgreet p{padding-inline:0}
+.lgreet h2{padding-inline-start:0;padding-inline-end:96px}.lgreet p{padding-inline:0}
 
 /* dashboard polish */
 .smt{background:radial-gradient(90% 70% at 50% 0%,rgba(255,255,255,.07),transparent 70%),linear-gradient(170deg,var(--card2),var(--card))}
