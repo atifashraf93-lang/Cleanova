@@ -115,7 +115,7 @@ jobs:
         run: mkdir -p www/lib && cp node_modules/lamejs/lame.min.js www/lib/lame.min.js && ls -l www/lib/lame.min.js
 
       - name: Stamp build number
-        run: echo "window.CL_BUILD = ${{ github.run_number }};" > www/build.js
+        run: echo "window.CL_BUILD = ${{ github.run_number }}; window.CL_DATE = '$(TZ=Asia/Karachi date +%F)';" > www/build.js
 
       - name: Smoke test (the app must start and every tab must open without errors)
         run: |

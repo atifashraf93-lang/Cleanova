@@ -522,4 +522,5 @@ window.CLifeInit2 = function (CL) {
   if (window.CLifeInit19) window.CLifeInit19(CL);
   if (window.CLifeInit20) window.CLifeInit20(CL);
   if (window.CLifeInit21) window.CLifeInit21(CL);
+  if (window.CLifeInit22) window.CLifeInit22(CL);
 };
